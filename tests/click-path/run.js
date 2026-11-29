@@ -172,14 +172,14 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('024 인바디 저장을 두 번 눌러도 1건',(await p.evaluate(()=>__calls.filter(c=>c[0]==='inbody_records'&&c[1]==='insert').length))===1);
  // 025 PT 상태 · 수정 · 삭제
  p=await openT(b);await p.evaluate(()=>{const d=addDays(today(),1),z=addDays(today(),-1);__DB.pt_schedules.push({id:'s1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'',status:'scheduled'},{id:'s2',member_id:'m1',trainer_id:'u1',pt_date:z,pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
- const stt=await p.evaluate(()=>[ptState(__DB.pt_schedules.find(x=>x.id==='s1')),ptState(__DB.pt_schedules.find(x=>x.id==='s2')),ptState({pt_date:today(),pt_time:new Date().toTimeString().slice(0,5),status:'scheduled'}),ptState({pt_date:today(),pt_time:'00:00',modified:true,status:'scheduled'})].join());
+ const stt=await p.evaluate(()=>[ptState(__DB.pt_schedules.find(x=>x.id==='s1')),ptState(__DB.pt_schedules.find(x=>x.id==='s2')),ptState({pt_date:today(),pt_time:new Date().toTimeString().slice(0,5),status:'scheduled'}),ptState({pt_date:today(),pt_time:'00:00',status:'scheduled'})].join());
  check('025 상태: 미래 예정 / 지난 건 자동 완료 / 지금 시작은 진행중',stt.startsWith('scheduled,completed,live'),stt);
  await p.click('nav >> text=PT');await p.evaluate(()=>ptDay(addDays(today(),1)));await p.waitForTimeout(100);await p.locator('.pb').first().click();
  const sh=await p.locator('.sheet').innerText();
  check('025 상세 시트: 시간 수정 · 삭제 있고 승인/거절/상태 선택은 없음',sh.includes('시간 수정')&&sh.includes('삭제')&&!sh.includes('승인')&&!(await p.locator('.sheet select').count()));
  await p.click('.sheet >> text=시간 수정');await p.waitForTimeout(80);await p.fill('.sheet input[type=time]','11:30');await p.dispatchEvent('.sheet input[type=time]','change');await p.click('.sheet >> text=수정하기');await p.waitForTimeout(250);
  const ed=await p.evaluate(()=>{const r=__DB.pt_schedules.find(x=>x.id==='s1');return r.pt_time+'|'+r.modified+'|'+ptState(r)});
- check('025 시간 수정 → 시간 변경 + 수정 상태',ed==='11:30|true|modified',ed);
+ check('025 시간 수정 → 시간 변경, 상태는 예정 그대로',ed==='11:30|undefined|scheduled',ed);
  await p.locator('.pb').first().click();p.once('dialog',d=>d.accept());await p.click('.sheet >> text=삭제');await p.waitForTimeout(250);
  check('025 삭제하면 일정이 사라짐',!(await p.evaluate(()=>__DB.pt_schedules.some(x=>x.id==='s1'))));
  p=await open(b);await p.click('nav >> text=PT');check('025 회원 PT 화면에 PT 신청 기능 없음',!(await p.locator('main').innerText()).includes('PT 신청'));
