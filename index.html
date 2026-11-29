@@ -576,8 +576,7 @@ function authView(){
 }
 function headerView(){
   const m=st.me;
-  return `<header><div class="brandrow">${logoSvg(28)}<span class="wm">MOVE &amp; STRENGTH</span>${IS_DEV?'<span class="tag" style="color:var(--warn);font-family:var(--mono)">DEV</span>':''}</div>${st.needMig?`<button class="tag" style="color:var(--warn);border:none" onclick="go('my')">DB 업데이트 필요</button>`:''}</header>
-  ${isTrainer()?`<div style="padding:4px 16px 0"><button class="btn ghost" style="margin-top:8px" onclick="toggleMode()">${coaching()?'내 개인 운동 모드로 전환':'회원 관리 모드로 돌아가기'}</button></div>`:''}`;
+  return `<header><div class="brandrow">${logoSvg(28)}<span class="wm">MOVE &amp; STRENGTH</span>${IS_DEV?'<span class="tag" style="color:var(--warn);font-family:var(--mono)">DEV</span>':''}</div>${st.needMig?`<button class="tag" style="color:var(--warn);border:none" onclick="go('my')">DB 업데이트 필요</button>`:''}</header>`;
 }
 const tabList=()=>coaching()?[['home','','홈'],['members','','회원관리'],['pt','','PT'],['my','','마이']]
   :[['home','','홈'],['record','','기록'],...(isTrainer()?[]:[['class','','PT']]),['my','','마이']];
@@ -598,13 +597,14 @@ function trainerHomeView(){
   const days={};(st.mlogs||[]).forEach(l=>{(days[l.user_id]??=new Set()).add(l.log_date)});
   const rows=st.members.map(m=>{const ds=[...(days[m.id]||[])];return{m,wk:ds.filter(d=>d>=ws&&d<=we).length,mo:ds.filter(d=>d.slice(0,7)===ms).length,last:ds.sort().pop()||''}});
   const todayPT=st.trainerPT.filter(p=>p.pt_date===t&&p.status!=='canceled').length;
-  const active=rows.filter(r=>r.wk>0).length;
+  const n15=rows.filter(r=>r.mo>=15).length;
+  const wk4=rows.filter(r=>{const by={};(days[r.m.id]||[]).forEach(d=>{if(d.slice(0,7)===ms){const w=weekStart(d);by[w]=(by[w]||0)+1}});return Object.values(by).some(c=>c>=4)}).length;
   const row=r=>`<button class="mrow" onclick="openMember('${r.m.id}')" aria-label="${esc(r.m.name)} 운동 기록 보기"><div class="mn"><b>${esc(r.m.name)}</b><span class="small muted">${esc(r.m.member_code||'')}${r.last?` · 마지막 ${shortD(r.last)}`:' · 기록 없음'}</span></div><div class="mc"><b>${r.wk}</b><span>이번 주</span></div><div class="mc"><b>${r.mo}</b><span>${+t.slice(5,7)}월</span></div><span class="mgo">›</span></button>`;
   return `<h2>회원 현황</h2><p class="sub">${fmtDate(t)} · 오늘 PT ${todayPT}건</p>
-  ${st.members.length?`<div class="card hl"><div class="grid2"><div><div class="small muted">이번 주 운동한 회원</div><b style="font-size:28px">${active}</b><span class="small muted"> / ${rows.length}명</span></div><div><div class="small muted">${+t.slice(5,7)}월 총 운동 횟수</div><b style="font-size:28px">${rows.reduce((a,r)=>a+r.mo,0)}</b><span class="small muted"> 회</span></div></div></div>
+  ${st.members.length?`<div class="card hl"><div class="grid2"><div><div class="small muted">${+t.slice(5,7)}월 15회 이상</div><b style="font-size:28px">${n15}</b><span class="small muted"> / ${rows.length}명</span></div><div><div class="small muted">${+t.slice(5,7)}월 주 4회 이상</div><b style="font-size:28px">${wk4}</b><span class="small muted"> / ${rows.length}명</span></div></div></div>
   <div class="mhead small muted"><span>회원</span><span>이번 주</span><span>${+t.slice(5,7)}월</span><span></span></div>
   <div class="mlist">${rows.map(row).join('')}</div>
-  <p class="small muted" style="margin-top:10px">운동 횟수는 기록이 있는 날 수예요 (PT 포함). 회원을 누르면 운동 기록으로 이동해요.</p>`:noMember()}`;
+  <p class="small muted" style="margin-top:10px">운동 횟수는 기록이 있는 날 수예요 (PT 포함). 주 4회 이상은 이번 달 중 한 주라도 4일 이상 운동한 회원이에요. 회원을 누르면 운동 기록으로 이동해요.</p>`:noMember()}`;
 }
 function openMember(id){resetHF();st.sel=st.members.find(m=>m.id===id)||st.sel;st.histFrom='home';st.tab='history';reload();window.scrollTo(0,0)}
 function nextPT(){return st.pts.filter(p=>p.status!=='canceled'&&ptState(p)!=='completed')}
@@ -1141,6 +1141,7 @@ function myView(){
   return `<h2>마이</h2>${st.needMig?migHint():''}
   <div class="card hl"><div class="row"><div class="avatar">${esc((m.name||'?').slice(0,1))}</div><div style="flex:1;min-width:0"><b style="font-size:20px">${esc(m.name)} ${tr?'트레이너님':'회원님'}</b>
   ${tr?`<div style="margin-top:6px"><span class="tag pt">강사 코드 ${esc(st.myCode||'…')}</span></div>`:st.myTrainer?`<div style="margin-top:6px"><span class="tag pt">${esc(st.myTrainer.name)} 트레이너</span></div>`:''}${levelRow()}</div></div></div>
+  ${tr?`<button class="btn ghost" onclick="toggleMode()">${coaching()?'내 개인 운동 모드로 전환':'회원 관리 모드로 돌아가기'}</button>`:''}
   <h3 class="sec">운동</h3>
   <button class="card menu" onclick="resetHF();st.histFrom='my';go('history')"><div>${ico('history',22)}<div><b>운동 기록</b><div class="small muted">${st.logs.length?`총 ${st.logs.length}건 · 검색 · 운동별 최고 무게 · 수정`:'아직 기록이 없어요'}</div></div></div><span class="muted">›</span></button>
   <button class="card menu" onclick="go('inbody')"><div>${ico('inbody',22)}<div><b>인바디</b><div class="small muted">${st.inbody.length?`측정 ${st.inbody.length}건 · 체중 · 골격근량 · 체지방 변화`:'체중·골격근량·체지방을 기록해 변화를 확인해요'}</div></div></div><span class="muted">›</span></button>
