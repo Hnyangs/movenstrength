@@ -229,8 +229,10 @@ select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
 .mc{text-align:center}.mc b{font-size:20px;display:block}.mc span{display:none}.mgo{color:var(--m)}
 
 .statb{flex:1;background:none;border:1px solid transparent;border-radius:2px;color:inherit;font:inherit;text-align:center;padding:8px 2px;cursor:pointer}
-.statb b{display:block;white-space:nowrap;font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.15;font-family:var(--mono)}.statb span{font-size:12px}
+.statb b{color:var(--accent);display:block;white-space:nowrap;font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.15;font-family:var(--mono)}.statb span{font-size:12px}
 .statb.on{border-color:currentColor;background:rgba(23,23,23,.08)}
+
+.inl{background:none;border:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -604,7 +606,7 @@ function trainerHomeView(){
   const n15=rows.filter(r=>r.mo>=15).length,w4=rows.filter(r=>r.wk>=4).length,idle=rows.filter(r=>!r.last||daysSince(r.last)>=2).length;   /* 2일 이상 쉰 회원: 마지막 운동이 2일 전 이상(최근 30일 기록 없음 포함) */
   const F=st.dashF||'',pass={n15:r=>r.mo>=15,w4:r=>r.wk>=4,idle:r=>!r.last||daysSince(r.last)>=2},shown=F?rows.filter(pass[F]):rows;
   const row=r=>`<button class="mrow" onclick="openMember('${r.m.id}')" aria-label="${esc(r.m.name)} 운동 기록 보기"><div class="mn"><b>${esc(r.m.name)}</b><span class="small muted">${esc(r.m.member_code||'')}${r.last?` · 마지막 ${shortD(r.last)}${daysSince(r.last)>=2?` (${daysSince(r.last)}일 전)`:''}`:' · 기록 없음'}</span></div><div class="mc"><b>${r.wk}</b><span>이번 주</span></div><div class="mc"><b>${r.mo}</b><span>${+t.slice(5,7)}월</span></div><span class="mgo">›</span></button>`;
-  return `<h2>회원 현황</h2><p class="sub">${fmtDate(t)} · 오늘 PT ${todayPT}건</p>
+  return `<h2>회원 현황</h2><p class="sub">${fmtDate(t)} · <button class="inl" onclick="ptDay(today());go('pt')">오늘 PT ${todayPT}건 ›</button></p>
   ${st.members.length?`<div class="card hl"><div class="stats">${[['n15',n15,+t.slice(5,7)+'월 15회 이상'],['w4',w4,'이번 주 4회 이상'],['idle',idle,'2일 이상 쉼']].map(([k,n,l])=>`<button class="statb ${F===k?'on':''}" aria-pressed="${F===k}" onclick="dashFilter('${k}')"><b>${n}</b><span>${l}</span></button>`).join('')}</div><div class="small muted" style="text-align:center;margin-top:8px">전체 ${rows.length}명 · 숫자를 누르면 해당 회원만 보여요</div></div>
   <div class="mhead small muted"><span>회원</span><span>이번 주</span><span>${+t.slice(5,7)}월</span><span></span></div>
   <div class="mlist">${shown.map(row).join('')||'<div class="card center muted" style="margin-top:8px">해당하는 회원이 없어요</div>'}</div>
