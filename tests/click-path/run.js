@@ -101,10 +101,10 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await open(b);await p.click('nav >> text=기록');await pick(p,0,'벤치프레스','벤치');
  check('013 회원: 메모는 처음부터 입력칸 1개 (버튼 아님)',(await p.locator('textarea').count())===1&&(await p.locator('label[for=rec-fb-0]').innerText()).trim()==='메모'&&(await p.locator('text=+ 메모 추가').count())===0);
  p=await openT(b);
- check('022 트레이너 탭바: 홈·회원·PT·마이 (기록 없음)',(await p.locator('nav button').allInnerTexts()).map(x=>x.trim()).join()==='홈,회원,PT,마이');
+ check('022 트레이너 탭바: 홈·회원·기록·일정·마이',(await p.locator('nav button').allInnerTexts()).map(x=>x.trim()).join()==='홈,회원,기록,일정,마이');
  await p.evaluate(()=>{__DB.pt_schedules.push({id:'t9',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
- await p.click('nav >> text=PT');await p.waitForTimeout(100);await p.locator('.pb').first().click();await p.click('text=수업 기록하기');await p.waitForTimeout(250);
- check('022 PT 시트의 수업 기록하기 → 기록 화면, 탭은 PT',(await p.locator('main h2').innerText())==='수업 기록'&&(await p.locator('nav button.on').innerText()).trim()==='PT');
+ await p.click('nav >> text=일정');await p.waitForTimeout(100);await p.locator('.pb').first().click();await p.click('text=수업 기록하기');await p.waitForTimeout(250);
+ check('022 PT 시트의 수업 기록하기 → 기록 화면, 탭은 기록',(await p.locator('main h2').innerText())==='수업 기록'&&(await p.locator('nav button.on').innerText()).trim()==='기록');
  check('022 트레이너 기록도 회원과 같게: 부위 버튼이 있음',(await p.locator('#ex-part-0 .chip').count())>=11);
  await pick(p,0,'벤치프레스','벤치');
  const tl=await p.locator('label[for=rec-fb-0],label[for=rec-note-0]').allInnerTexts();
@@ -175,7 +175,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await openT(b);await p.evaluate(()=>{const d=addDays(today(),1),z=addDays(today(),-1);__DB.pt_schedules.push({id:'s1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'',status:'scheduled'},{id:'s2',member_id:'m1',trainer_id:'u1',pt_date:z,pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
  const stt=await p.evaluate(()=>[ptState(__DB.pt_schedules.find(x=>x.id==='s1')),ptState(__DB.pt_schedules.find(x=>x.id==='s2')),ptState({pt_date:today(),pt_time:new Date().toTimeString().slice(0,5),status:'scheduled'}),ptState({pt_date:today(),pt_time:'00:00',status:'scheduled'})].join());
  check('025 상태: 미래 예정 / 지난 건 자동 완료 / 지금 시작은 진행중',stt.startsWith('scheduled,completed,live'),stt);
- await p.click('nav >> text=PT');await p.evaluate(()=>ptDay(addDays(today(),1)));await p.waitForTimeout(100);await p.locator('.pb').first().click();
+ await p.click('nav >> text=일정');await p.evaluate(()=>ptDay(addDays(today(),1)));await p.waitForTimeout(100);await p.locator('.pb').first().click();
  const sh=await p.locator('.sheet').innerText();
  check('025 상세 시트: 시간 수정 · 삭제 있고 승인/거절/상태 선택은 없음',sh.includes('시간 수정')&&sh.includes('삭제')&&!sh.includes('승인')&&!(await p.locator('.sheet select').count()));
  await p.click('.sheet >> text=시간 수정');await p.waitForTimeout(80);await p.fill('.sheet input[type=time]','11:30');await p.dispatchEvent('.sheet input[type=time]','change');await p.click('.sheet >> text=수정하기');await p.waitForTimeout(250);
@@ -195,7 +195,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('026 2일 이상 쉼 필터 → 회원 노출, 다시 누르면 해제',(await p.locator('.mrow').count())>=0&&(await p.locator('.statb.on').count())===1);
  await p.click('.statb:has-text("2일 이상")');check('026 필터 해제',(await p.locator('.statb.on').count())===0&&(await p.locator('.mrow').count())===1);
  await p.click('.inl');await p.waitForTimeout(100);
- check('026 오늘 PT 건수를 누르면 PT 탭(오늘)',(await p.locator('main h2').innerText())==='PT 일정'&&(await p.locator('nav button.on').innerText()).trim()==='PT');
+ check('026 오늘 PT 건수를 누르면 일정 탭(오늘)',(await p.locator('main h2').innerText())==='일정'&&(await p.locator('nav button.on').innerText()).trim()==='일정');
  // 027 마이: 제목 없음, 이름 › → 내 정보, 트레이너 명칭
  p=await open(b);await seed(p);await p.click('nav >> text=마이');
  const my=await p.locator('main').innerText();
@@ -227,9 +227,13 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('033 회원: 연결 해제 안내 + 수업 기록 버튼만(인바디 없음)',mp.includes('연결이 해제된 회원')&&mp.includes('수업 기록')&&!(await p.locator('main button:has-text("인바디")').count()));
  await p.click('nav >> text=홈');await p.waitForTimeout(80);
  check('033 홈 현황 목록에는 연결 해제 회원이 빠짐',(await p.locator('.mrow').count())===0);
+ // 034 기록 탭: 오늘 PT 회원 자동 선택
+ p=await openT(b);await p.evaluate(()=>{__DB.profiles.push({id:'m2',email:'b@y.com',name:'박두번째',role:'member',level:'초급',trainer_id:'u1',onboarded:true,terms_agreed_at:'2026-01-01',member_code:'M222222',is_managed:false});__DB.pt_schedules.push({id:'a1',member_id:'m2',trainer_id:'u1',pt_date:today(),pt_time:'23:00',goal:'',status:'scheduled'});return loadData().then(()=>{st.sel=st.members.find(m=>m.id==='m1');render()})});
+ await p.click('nav >> text=기록');await p.waitForTimeout(300);
+ check('034 기록 탭을 열면 오늘 PT 회원(박두번째)이 자동 선택됨',(await p.evaluate(()=>st.sel.id))==='m2'&&(await p.locator('main h2').innerText()).includes('수업 기록'));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
- await p.click('nav >> text=PT');await p.waitForTimeout(120);
+ await p.click('nav >> text=일정');await p.waitForTimeout(120);
  check('021 일 시간표: 시간 눈금 + PT 막대 2개',(await p.locator('.tl .ttr').count())>=17&&(await p.locator('.pb').count())===2);
  await p.locator('.te').first().click();await p.waitForTimeout(80);
  check('021 빈 시간을 누르면 그 시간으로 등록 시트',(await p.evaluate(()=>st.ptf&&st.ptf.time))==='06:00');
