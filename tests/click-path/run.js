@@ -105,8 +105,8 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.evaluate(()=>{__DB.pt_schedules.push({id:'t9',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(100);await p.locator('.pb').first().click();await p.click('text=수업 기록하기');await p.waitForTimeout(250);
  check('022 PT 시트의 수업 기록하기 → 기록 화면, 탭은 PT',(await p.locator('main h2').innerText())==='수업 기록'&&(await p.locator('nav button.on').innerText()).trim()==='PT');
+ check('022 트레이너 기록도 회원과 같게: 부위 버튼이 있음',(await p.locator('#ex-part-0 .chip').count())>=11);
  await pick(p,0,'벤치프레스','벤치');
- check('022 트레이너 기록: 부위 버튼 없음',(await p.locator('.chips:visible').count())===0);
  const tl=await p.locator('label[for=rec-fb-0],label[for=rec-note-0]').allInnerTexts();
  check('013 트레이너: 제목이 수업 기록',(await p.locator('main h2').innerText())==='수업 기록');
  check('013 트레이너: 피드백 + 비고 2개 (비고는 회원에게 안 보임 표시)',tl.length===2&&tl[0].startsWith('피드백')&&tl[1].startsWith('비고')&&tl[1].includes('보이지 않아요'),JSON.stringify(tl));
