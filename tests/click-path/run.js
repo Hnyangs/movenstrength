@@ -193,6 +193,8 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.click('.statb:has-text("2일 이상")');
  check('026 2일 이상 쉼 필터 → 회원 노출, 다시 누르면 해제',(await p.locator('.mrow').count())>=0&&(await p.locator('.statb.on').count())===1);
  await p.click('.statb:has-text("2일 이상")');check('026 필터 해제',(await p.locator('.statb.on').count())===0&&(await p.locator('.mrow').count())===1);
+ await p.click('.inl');await p.waitForTimeout(100);
+ check('026 오늘 PT 건수를 누르면 PT 탭(오늘)',(await p.locator('main h2').innerText())==='PT 일정'&&(await p.locator('nav button.on').innerText()).trim()==='PT');
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(120);
