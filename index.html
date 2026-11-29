@@ -93,8 +93,8 @@ nav button svg{width:22px;height:22px}nav button.on{color:var(--chalk)}nav butto
 .legend{display:flex;gap:4px;align-items:center;justify-content:center;font-size:12px;color:var(--m);margin-top:12px}.legend em{margin-left:10px}
 .metric{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}.metric b{font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1.1}.metric .small{text-align:right}
 .st-tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:var(--r-sm);border:1px solid currentColor;white-space:nowrap}
-.st-scheduled{color:var(--plan)}.st-live{color:var(--accent)}.st-completed{color:var(--green)}.st-modified{color:var(--warn)}
-.card.hl .st-scheduled{color:#A85A2A}.card.hl .st-completed{color:#4E6B3A}.card.hl .st-live{color:#2C7A6B}.card.hl .st-modified{color:#8A5A12}
+.st-scheduled{color:var(--plan)}.st-live{color:var(--accent)}.st-completed{color:var(--green)}
+.card.hl .st-scheduled{color:#A85A2A}.card.hl .st-completed{color:#4E6B3A}.card.hl .st-live{color:#2C7A6B}
 .routine{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--accent);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
 .routine b{color:var(--accent)}
 .sheet-back{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -201,14 +201,14 @@ select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
 
 /* ===== PT 시간표 ===== */
 .tlg{display:flex;gap:6px;align-items:center;justify-content:flex-end;font-size:12px;color:var(--m);margin:6px 0 8px}.tlg .sd{width:10px;height:10px;border-radius:2px;margin-left:8px}
-.sd.scheduled,.wbar.scheduled{background:var(--plan)}.sd.completed,.wbar.completed{background:var(--green)}.sd.live,.wbar.live{background:var(--accent)}.sd.modified,.wbar.modified{background:var(--warn)}
+.sd.scheduled,.wbar.scheduled{background:var(--plan)}.sd.completed,.wbar.completed{background:var(--green)}.sd.live,.wbar.live{background:var(--accent)}
 .tl{border-top:1px solid var(--line)}
 .tr{position:relative;display:flex;min-height:60px;border-bottom:1px solid var(--line)}
 .th{flex:0 0 54px;padding-top:10px;font-family:var(--mono);font-size:12px;color:var(--m)}
 .tc{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding:6px 0}
 .te{flex:1;min-height:48px;background:none;border:none;color:var(--m);text-align:right;font-size:20px;opacity:.4;cursor:pointer;padding:0 8px}
 .pb{width:100%;text-align:left;background:var(--card2);border:none;border-left:4px solid var(--plan);color:var(--t);padding:9px 10px;border-radius:2px;font:inherit;cursor:pointer}
-.pb.completed{border-left-color:var(--green)}.pb.live{border-left-color:var(--accent)}.pb.modified{border-left-color:var(--warn)}
+.pb.completed{border-left-color:var(--green)}.pb.live{border-left-color:var(--accent)}
 .pb .l1{display:flex;align-items:center;gap:8px}.pb .l1 b{font-family:var(--mono);font-size:14px}.pb .pbn{flex:1;min-width:0;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pb .l2{margin-top:2px;font-size:12px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now{position:absolute;left:50px;right:0;height:2px;background:var(--accent);z-index:2;pointer-events:none}.now::before{content:"";position:absolute;left:-2px;top:-3px;width:8px;height:8px;background:var(--accent)}
@@ -281,12 +281,12 @@ const PLANS={
   중급:[{label:'밀기',parts:['가슴','어깨','삼두']},{label:'당기기',parts:['등','이두']},{label:'하체',parts:['하체']}],
   고급:[{label:'가슴',parts:['가슴']},{label:'등',parts:['등']},{label:'하체',parts:['하체']},{label:'어깨+팔',parts:['어깨','이두','삼두']}]
 };
-/* PT 상태는 시간으로 자동 결정: 예정 → (시작 시각) 진행중 → (1시간 뒤) 완료. 일정을 고치면 시작 전까지 '수정' 표시 */
-const PT_STATUS={scheduled:'예정',live:'진행중',completed:'완료',modified:'수정'},PT_MIN=60;
+/* PT 상태는 시간으로 자동 결정: 예정 → (시작 시각) 진행중 → (1시간 뒤) 완료. 수정·삭제는 기능(상태 아님) */
+const PT_STATUS={scheduled:'예정',live:'진행중',completed:'완료'},PT_MIN=60;
 function ptState(p){const a=new Date(p.pt_date+'T'+(p.pt_time||'00:00').slice(0,5)),n=Date.now();
   if(p.status==='completed'||n>=a.getTime()+PT_MIN*6e4)return 'completed';
   if(n>=a.getTime())return 'live';
-  return p.modified?'modified':'scheduled'}
+  return 'scheduled'}
 const GOALS=['근력·체력','다이어트','체형 교정','재활·통증 관리','건강 유지'];
 const IB=[['weight','체중','kg','var(--chalk)'],['muscle','골격근량','kg','var(--green)'],['fat_mass','체지방량','kg','var(--accent)'],['fat_pct','체지방률','%','var(--m)']];
 /* 2px 라인 아이콘 · 자체 심볼 */
@@ -1025,7 +1025,7 @@ function ptView(){
   <div class="seg"><button class="${mode==='day'?'on':''}" onclick="ptSetMode('day')">일</button><button class="${mode==='week'?'on':''}" onclick="ptSetMode('week')">주</button></div>
   <div data-swipe="pt"><div class="row between" style="margin:12px 0 4px">${navBtn('ptNav(-1)',mode==='day'?'이전 날':'이전 주',-1)}<div style="text-align:center"><b>${title}</b><div class="small muted">${list.length}건${canceled?` · 취소 ${canceled}건`:''}</div></div>${navBtn('ptNav(1)',mode==='day'?'다음 날':'다음 주',1)}</div>
   ${d!==today()&&mode==='day'||mode==='week'&&from!==weekStart(today())?`<button class="chip" style="margin:8px 0" onclick="ptToday()">오늘로</button>`:''}
-  <div class="tlg"><i class="sd scheduled"></i>예정<i class="sd live"></i>진행중<i class="sd completed"></i>완료<i class="sd modified"></i>수정</div>
+  <div class="tlg"><i class="sd scheduled"></i>예정<i class="sd live"></i>진행중<i class="sd completed"></i>완료</div>
   ${body}</div>${st.ptf?ptSheet():''}${st.ptSel?ptDetail():''}`;
 }
 /* PT 하나를 누르면 열리는 상세 시트: 수업 기록하기 · 상태 변경 · 신청 승인/거절 */
@@ -1063,12 +1063,8 @@ function addPT(){return run(async()=>{
   if(!f.date||!f.time)return toast('날짜와 시간을 입력해주세요');
   const clash=st.trainerPT.find(p=>p.id!==f.id&&p.pt_date===f.date&&(p.pt_time||'').slice(0,5)===f.time&&p.status!=='canceled');
   if(clash&&!confirm(`같은 시간에 ${st.members.find(m=>m.id===clash.member_id)?.name||'다른 회원'} PT가 이미 있어요. 그래도 등록할까요?`))return;
-  if(f.id){const o=st.trainerPT.find(x=>x.id===f.id),moved=o&&(o.pt_date!==f.date||(o.pt_time||'').slice(0,5)!==f.time),row={pt_date:f.date,pt_time:f.time,goal:f.goal.trim()};
-    if(moved)row.modified=true;
-    let r=await sb.from('pt_schedules').update(row).eq('id',f.id);
-    if(r.error&&moved&&/modified/.test(r.error.message)){delete row.modified;r=await sb.from('pt_schedules').update(row).eq('id',f.id)}   /* migration_011 전에는 수정 표시 없이 저장 */
-    ok(r);
-  }else ok(await sb.from('pt_schedules').insert({member_id:f.member,trainer_id:st.me.id,pt_date:f.date,pt_time:f.time,goal:f.goal.trim(),status:'scheduled'}));
+  if(f.id)ok(await sb.from('pt_schedules').update({pt_date:f.date,pt_time:f.time,goal:f.goal.trim()}).eq('id',f.id));
+  else ok(await sb.from('pt_schedules').insert({member_id:f.member,trainer_id:st.me.id,pt_date:f.date,pt_time:f.time,goal:f.goal.trim(),status:'scheduled'}));
   const was=!!f.id;st.ptDate=f.date;st.ptf=null;await loadData();render();toast(was?'PT 시간을 수정했어요':'PT 일정을 등록했어요');
 })}
 
