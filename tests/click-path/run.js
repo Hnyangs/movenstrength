@@ -263,7 +263,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.evaluate(()=>{const ws=weekStart(today());__DB.workout_logs.length=0;[0,1,2].map(i=>addDays(ws,i)).concat([today()]).forEach((d,i)=>__DB.workout_logs.push({id:'c'+i,user_id:'u1',log_date:d,part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''}));return loadData().then(()=>render())});
  check('037 이번 주 4일 이상 운동(오늘 기록함) → 손 들고 깡총깡총 뛰는 믓이(왕관 없음)',(await p.locator('.hero svg').getAttribute('aria-label')).startsWith('손 들고 깡총깡총')&&(await p.locator('.hero svg .crown').count())===0);
  await p.evaluate(()=>{const ms=today().slice(0,8);__DB.workout_logs.length=0;for(let i=1;i<=15;i++)__DB.workout_logs.push({id:'k'+i,user_id:'u1',log_date:ms+String(i).padStart(2,'0'),part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''});return loadData().then(()=>render())});
- check('037 이번 달 15일 이상 → 왕관(자는 모습에도 씀)',(await p.locator('.hero svg').getAttribute('aria-label')).includes('왕관')&&(await p.locator('.hero svg .crown').count())===1);
+ check('037 이번 달 15일 이상 → 왕관 + 폭죽(자는 모습에도)',(await p.locator('.hero svg').getAttribute('aria-label')).includes('왕관')&&(await p.locator('.hero svg .crown').count())===1&&(await p.locator('.hero svg .fw').count())===1);
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
