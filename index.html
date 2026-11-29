@@ -235,6 +235,12 @@ select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
 .inl{background:none;border:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 
 .namebtn{display:flex;align-items:center;gap:6px;background:none;border:none;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left;max-width:100%}.namebtn span{font-size:24px;line-height:1;color:var(--m)}
+
+.tophead{display:flex;justify-content:flex-end;gap:8px;padding:12px var(--gut) 0;min-height:12px}
+.subhead{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:8px var(--gut);background:var(--bg)}
+.backic{background:none;border:none;color:var(--t);width:44px;height:44px;margin-left:-10px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.subhead .hr{display:flex;gap:10px;align-items:center}.hact{background:none;border:none;color:var(--accent);font:inherit;font-weight:800;font-size:17px;min-height:44px;padding:0 4px;cursor:pointer}
+.tiny{background:none;border:none;color:var(--m);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:12px 0;cursor:pointer}
 </style>
 </head>
 <body>
@@ -255,7 +261,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-29.2';
+const BUILD='2026-11-29.3';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -592,9 +598,14 @@ function authView(){
   ${su?`<label class="lbl">역할</label><div class="chips">${[['member','일반 회원'],['trainer','트레이너']].map(([k,l])=>`<button class="chip ${(st.suRole||'member')===k?'on':''}" onclick="st.suRole='${k}';csSet('_','')">${l}</button>`).join('')}</div>${consentBox()}`:''}
   <button class="btn primary" onclick="${su?'doSignup()':'doLogin()'}">${su?'가입하기':'로그인'}</button>`:''}${legalLinks()}</div>`;
 }
+/* 상단: 탭 화면에는 로고 없이 DEV/DB 표시만, 탭바가 없는 하위 화면에는 좌측 상단 뒤로가기(+우측 액션) */
+const subBack=()=>({history:st.histFrom==='home'?'home':coaching()?'members':'my',inbody:coaching()?'members':'my',level:'my',profile:'my',record:'pt'})[st.tab];
+const isSub=()=>!tabList().some(([k])=>k===st.tab);
 function headerView(){
-  const m=st.me;
-  return `<header><div class="brandrow">${logoSvg(28)}<span class="wm">MOVE &amp; STRENGTH</span>${IS_DEV?'<span class="tag" style="color:var(--warn);font-family:var(--mono)">DEV</span>':''}</div>${st.needMig?`<button class="tag" style="color:var(--warn);border:none" onclick="go('my')">DB 업데이트 필요</button>`:''}</header>`;
+  const tags=`${IS_DEV?'<span class="tag" style="color:var(--warn);font-family:var(--mono)">DEV</span>':''}${st.needMig?`<button class="tag" style="color:var(--warn);border:none" onclick="go('my')">DB 업데이트 필요</button>`:''}`;
+  if(isSub()){const to=subBack()||'home',act=st.tab==='profile'?`<button class="hact" onclick="saveMe()">저장</button>`:'';
+    return `<header class="subhead"><button class="backic" onclick="go('${to}')" aria-label="뒤로가기"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><span class="hr">${tags}${act}</span></header>`}
+  return `<header class="tophead">${tags}</header>`;
 }
 const tabList=()=>coaching()?[['home','','홈'],['members','','회원관리'],['pt','','PT'],['my','','마이']]
   :[['home','','홈'],['record','','기록'],...(isTrainer()?[]:[['class','','PT']]),['my','','마이']];
@@ -684,8 +695,7 @@ function recordView(){
   if(coaching()&&!st.sel)return `<h2>수업 기록</h2>${noMember()}`;
   const d=st.draft,edit=!!d.id;
   const date=`<label class="datebtn" for="rec-date">${ico('class',18)}<span>${d.date===today()?'오늘 · ':''}${fmtDate(d.date)}</span><input type="date" id="rec-date" aria-label="운동 날짜 변경" autocomplete="off" value="${d.date}" onchange="st.draft.date=this.value;st.draft.auto=false;render()"></label>`;
-  const back=coaching()&&!edit?`<button class="back" onclick="go('pt')">‹ PT</button>`:'';
-  const head=back+`<div class="top2"><h2>${edit?(coaching()?'수업 기록 수정':'기록 수정'):(coaching()?'수업 기록':'운동 기록')}</h2>${date}</div>`;
+  const head=`<div class="top2"><h2>${edit?(coaching()?'수업 기록 수정':'기록 수정'):(coaching()?'수업 기록':'운동 기록')}</h2>${date}</div>`;
   const sub=edit?(coaching()?`<p class="sub">${esc(st.sel.name)} 회원</p>`:''):(coaching()?`<p class="sub">${esc(st.sel.name)} 회원의 수업 내용을 남겨주세요</p>${memberSelect()}`:`<p class="sub">자, 쇠질하러 가자.</p>${routineBar()}`);
   return head+sub+d.items.map((it,k)=>blockHtml(it,k,d)).join('')
     +(edit?'':`<button class="btn ghost addex" onclick="addBlock()">+ 운동 추가</button>`)
@@ -880,7 +890,7 @@ function historyView(){
   const hf=st.hf,have=new Set(st.logs.map(l=>l.part)),parts=[...PARTS,...have].filter((p,i,a)=>have.has(p)&&a.indexOf(p)===i);
   const cnt={};st.logs.filter(l=>!hf.part||l.part===hf.part).forEach(l=>cnt[l.exercise]=(cnt[l.exercise]||0)+1);
   const exs=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'ko'));
-  return `<button class="back" onclick="go('${st.histFrom==='home'?'home':coaching()?'members':'my'}')">‹ ${st.histFrom==='home'?'홈':coaching()?'회원관리':'마이'}</button><h2>${coaching()?`${esc(st.sel.name)} 회원 히스토리`:'운동 기록'}</h2><p class="sub">남과 비교 말고 어제의 나와 비교.</p>${coaching()?memberSelect():''}
+  return `<h2>${coaching()?`${esc(st.sel.name)} 회원 히스토리`:'운동 기록'}</h2><p class="sub">남과 비교 말고 어제의 나와 비교.</p>${coaching()?memberSelect():''}
   <div class="card"><input class="input" type="search" placeholder="운동 · 피드백 · 메모 검색" value="${esc(hf.q)}" oninput="hfQ(this.value)">
   ${hf.date?`<button class="chip on" style="margin-top:12px" onclick="hfDate()">${fmtDate(hf.date)} ✕</button>`:''}
   <div class="chips" style="margin-top:12px"><button class="chip ${hf.part?'':'on'}" onclick="hfPart('')">전체</button>${parts.map(p=>`<button class="chip ${hf.part===p?'on':''}" onclick="hfPart('${p}')">${partLabel(p)}</button>`).join('')}</div>
@@ -1098,7 +1108,7 @@ function inbodyView(){
   const lastOf=k=>rec.find(r=>r[k]!=null),firstOf=k=>asc.find(r=>r[k]!=null),prevOf=k=>rec.filter(r=>r[k]!=null)[1];
   const bmi=w=>h&&w?` · BMI ${(w/((h/100)**2)).toFixed(1)}`:'';
   const f1=x=>x==null?'-':x;
-  return `<button class="back" onclick="go('${coaching()?'members':'my'}')">‹ ${coaching()?'회원관리':'마이'}</button><h2>${coaching()?`${esc(st.sel.name)} 회원 인바디`:'인바디'}</h2>${coaching()?memberSelect():''}${st.needMig?migHint():''}
+  return `<h2>${coaching()?`${esc(st.sel.name)} 회원 인바디`:'인바디'}</h2>${coaching()?memberSelect():''}${st.needMig?migHint():''}
   <div class="card"><h3>인바디 기록하기</h3><label class="lbl">측정일</label><input id="ib-date" type="date" class="input" value="${today()}">
   <div class="grid2"><div><label class="lbl">체중 (kg)</label><input id="ib-weight" type="number" inputmode="decimal" step="0.1" class="input"></div><div><label class="lbl">골격근량 (kg)</label><input id="ib-muscle" type="number" inputmode="decimal" step="0.1" class="input"></div></div>
   <div class="grid2"><div><label class="lbl">체지방량 (kg)</label><input id="ib-fat_mass" type="number" inputmode="decimal" step="0.1" class="input"></div><div><label class="lbl">내장지방 레벨</label><input id="ib-visceral_fat" type="number" inputmode="numeric" class="input"></div></div>
@@ -1150,7 +1160,7 @@ function ensureCode(){if(st.myCode!==null||st.codeBusy)return;st.codeBusy=true;
 function profileView(){
   const m=st.me,tr=isTrainer();
   const sel=(id,opts,val,blank)=>`<select id="${id}" class="input">${blank!=null?`<option value="">${blank}</option>`:''}${opts.map(o=>`<option ${o===val?'selected':''}>${o}</option>`).join('')}</select>`;
-  return `<button class="back" onclick="go('my')">‹ 마이</button><h2>내 정보</h2>
+  return `<h2>내 정보</h2>
   <div class="card"><label class="lbl">이름</label><input id="p-name" class="input" value="${esc(m.name)}">
   <label class="lbl">목표</label>${sel('p-goal',GOALS,m.goal,'선택 안 함')}
   <div class="grid2"><div><label class="lbl">키 (cm)</label><input id="p-height" type="number" inputmode="decimal" class="input" value="${m.height_cm??''}"></div><div><label class="lbl">시작 체중 (kg)</label><input id="p-sw" type="number" inputmode="decimal" class="input" value="${m.start_weight??''}"></div></div>
@@ -1161,7 +1171,8 @@ function profileView(){
   <label class="lbl">경력 (선택)</label><input id="p-career" class="input" value="${esc(m.career)}" placeholder="예) 트레이너 7년 · 생활체육지도사 2급">
   <label class="lbl">전문 분야 (선택)</label><input id="p-spec" class="input" value="${esc(m.specialty)}" placeholder="예) 체형 교정, 재활, 다이어트">
   <label class="lbl">소개 (선택)</label><textarea id="p-bio" class="input" placeholder="회원에게 보여줄 한마디">${esc(m.bio)}</textarea>`:''}
-  <button class="btn primary" onclick="saveMe()">저장하기</button></div>`;
+  </div>
+  <div style="text-align:center;margin-top:28px"><button class="tiny" onclick="st.wd=true;render()">회원 탈퇴</button></div>`;
 }
 function myView(){
   const m=st.me,tr=isTrainer();if(tr)ensureCode();
@@ -1177,8 +1188,7 @@ function myView(){
   ${tr?`<div class="card"><div class="small muted">내 트레이너 코드</div><div class="code">${st.myCode===null?'…':esc(st.myCode)||'----'}</div><div class="small muted">회원에게 이 4자리 코드를 알려주면 회원이 마이 탭에서 입력해 직접 연결돼요.</div>${st.myCode?'<button class="btn ghost" onclick="copyCode()">코드 복사</button>':''}</div>`
    :st.myTrainer?trainerCard(st.myTrainer)
    :`<div class="card"><h3>트레이너님께 받은 코드를 입력해주세요</h3><input id="tcode" class="input code-in" inputmode="numeric" maxlength="4" placeholder="0000"><div class="small muted" style="margin-top:8px">공유받은 트레이너의 코드번호를 입력하면 자동으로 연결돼요.</div><button class="btn primary" onclick="linkTrainer()">연결하기</button></div>`}
-  <button class="btn" onclick="logout()">로그아웃</button>
-  <button class="btn ghost" style="color:var(--m)" onclick="st.wd=true;render()">회원 탈퇴</button>${legalLinks()}`;
+  <div style="text-align:center;margin-top:24px"><button class="tiny" onclick="logout()">로그아웃</button></div>${legalLinks()}`;
 }
 /* 등급 아이콘: 2px 라인 (스타터 새싹 · 루티너 달력 체크 · 빌더 덤벨 · 마스터 메달 · 믓쟁이 왕관) */
 const LV_ICON={'스타터':'<path d="M12 21v-9"/><path d="M12 12c0-4-3-6-7-6 0 4 3 6 7 6z"/><path d="M12 14c0-3 2-5 6-5 0 3-2 5-6 5z"/>','루티너':'<path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"/><path d="m9 15 2 2 4-4"/>','빌더':'<path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/>','마스터':'<circle cx="12" cy="9" r="5"/><path d="M9 13.5 8 21l4-2 4 2-1-7.5"/>','믓쟁이':'<path d="M3 8l4.5 5L12 5l4.5 8L21 8l-2 11H5z"/>'};
@@ -1194,7 +1204,7 @@ function levelRow(){
 function levelView(){
   const lv=levelName(curLevel()),{days,span}=levelStats(st.logs),asc=[...LEVEL_RULES].reverse(),idx=Math.max(0,asc.findIndex(r=>r[0]===lv)),next=asc[idx+1];
   const need=next?[next[1]>span?`운동 기간 ${next[1]-span}일`:'',next[2]>days?`운동한 날 ${next[2]-days}일`:''].filter(Boolean).join(' · '):'';
-  return `<button class="back" onclick="go('my')">‹ 마이</button><h2>운동 등급</h2>
+  return `<h2>운동 등급</h2>
   <p class="lvhead">${esc(st.me.name)} 님은<br><b>‘${lv}’</b> 입니다.</p>
   ${asc.map((r,i)=>`<div class="lvc ${r[0]===lv?'on':''}"><div class="lvt"><i class="lvi">${lvIco(r[0],26)}</i><b>v${i+1}. ${r[0]}</b>${r[0]===lv?'<span class="tag pt">현재</span>':''}</div>
     <div class="lvd">${esc(r[3])}</div><div class="lvq">${esc(r[4])}</div>${r[0]===lv?`<div class="lvn">${next?`${next[0]}까지 ${need}`:'최고 등급이에요'}</div>`:''}</div>`).join('')}
