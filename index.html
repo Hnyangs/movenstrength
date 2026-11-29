@@ -135,7 +135,7 @@ textarea.input{border:1px solid var(--line);border-bottom-width:2px;padding:12px
 .fb{border-radius:2px}
 header{padding:18px var(--gut) 0}
 nav{background:var(--bg);border-top:1px solid var(--line)}
-nav button{font-family:var(--mono);font-size:10px;letter-spacing:.08em;font-weight:500}
+nav button{font-family:var(--mono);font-size:11px;letter-spacing:.04em;font-weight:500}
 nav button.on{color:var(--chalk)}nav button.on svg{color:var(--accent)}
 .exr{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:13px 2px;border:none;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.exr:active{background:var(--card2)}.exr.add b{color:var(--accent)}
 .savebar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(62px + env(safe-area-inset-bottom));width:100%;max-width:480px;display:flex;gap:8px;padding:10px var(--gut);background:var(--bg);border-top:1px solid var(--line);z-index:6}.savebar .btn{margin-top:0;min-height:52px}.savebar .btn.ghost{width:auto;flex:0 0 96px}
@@ -145,7 +145,7 @@ input[type=number].input:focus{border-bottom-color:var(--accent)}
 .hero .n{font-family:var(--mono);font-size:120px;font-weight:700;letter-spacing:-.08em;line-height:.8;color:var(--chalk)}.hero .n.hot{color:var(--accent)}
 .hero .side{padding-bottom:4px;min-width:0}.hero .side b{display:block;font-size:22px;font-weight:900;letter-spacing:-.03em;line-height:1.2}.hero .side span{display:block;font-size:13px;color:var(--m);margin-top:6px}
 .hero .side i{display:inline-block;font-style:normal;font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--m);margin-top:2px}
-.wk{gap:6px}.wk button b{width:100%;height:56px;line-height:56px;border-radius:2px;background:var(--card);font-size:17px}
+.wk{gap:8px}.wk button b{width:100%;height:56px;line-height:56px;border-radius:2px;background:var(--card);font-size:17px}
 .wk button.tr b{background:var(--green)}.wk button.today b{outline:2px solid var(--accent);outline-offset:2px}
 .wk button span{font-size:11px;margin-bottom:6px}
 .wk i{margin-top:2px}
@@ -243,6 +243,22 @@ select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
 .tiny{background:none;border:none;color:var(--m);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:12px 0;cursor:pointer}
 
 .card.hl .statb b{color:#2C7A6B}   /* 흰 카드 위 민트 숫자는 대비 확보를 위해 진한 민트 */
+
+.stage{display:flex;align-items:center;gap:14px;padding:0 0 18px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.mascot{width:112px;height:112px;flex:0 0 auto}.stage b{display:block;font-size:17px;font-weight:900;letter-spacing:-.02em}.stage span{display:block;font-size:13px;color:var(--m);margin-top:4px}
+
+.wdots{display:flex;gap:4px;margin:6px 0 4px}.wdots i{width:10px;height:10px;border-radius:2px;background:var(--card2)}.wdots i.on{background:var(--green)}.wdots i.t{outline:1px solid var(--accent);outline-offset:1px}
+
+@keyframes stamp{0%{transform:scale(1)}30%{transform:scale(.96);filter:brightness(1.25)}100%{transform:scale(1);filter:none}}
+.btn.stamp{animation:stamp .5s ease-out}
+@keyframes popin{0%{transform:scale(.7);opacity:.2}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.wk button.pop b{animation:popin .5s ease-out}
+#toast.show{animation:none}
+@media (prefers-reduced-motion:reduce){.btn.stamp,.wk button.pop b{animation:none}}
+
+@keyframes shim{from{opacity:.45}to{opacity:.9}}
+.skl{height:16px;margin:16px 0;background:var(--card2);border-radius:2px;animation:shim .9s ease-in-out infinite alternate}
+@media (prefers-reduced-motion:reduce){.skl{animation:none}}
 </style>
 </head>
 <body>
@@ -263,7 +279,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-29.12';
+const BUILD='2026-11-29.13';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -503,7 +519,10 @@ async function loadData(){
 }
 /* PT 상태(진행중·완료)는 시간이 지나면 바뀌므로 PT·홈 화면은 1분마다 다시 그린다 (입력 중에는 건드리지 않음) */
 setInterval(()=>{if(st.me&&(st.tab==='pt'||st.tab==='home')&&!st.ptf&&!st.ptSel&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))render()},6e4);
-const reload=()=>run(async()=>{await loadData();render()});
+/* 불러오는 데 0.15초 넘게 걸리면 윤곽만 있는 로딩 화면을 보여 준다 */
+const reload=()=>{const t=setTimeout(()=>{st.loading=true;render()},150);
+  return run(async()=>{try{await loadData()}finally{clearTimeout(t);st.loading=false}render()})};
+const skeletonView=()=>`<div class="skl" style="width:56%;height:34px"></div><div class="skl" style="width:34%"></div><div class="skl" style="height:96px"></div><div class="skl" style="height:64px"></div><div class="skl" style="height:64px"></div>`;
 /* 화면 상태 보존: 앱을 나갔다 돌아오면(브라우저가 페이지를 다시 불러와도) 보던 탭·작성 중인 기록·필터·스크롤을 복원한다 */
 const UI_KEY='mm-ui',UI_TTL=864e5;
 function saveUi(){if(!st.me||st.me.onboarded===false)return;
@@ -633,7 +652,9 @@ const mLabel=m=>`${esc(m.name)} · ${esc(m.member_code||levelName(m.level))}${m.
 const activeMembers=()=>st.members.filter(m=>!m.former);
 const memberSelect=()=>st.members.length?`<select class="input" style="margin-bottom:12px" onchange="selectMember(this.value)">${st.members.map(m=>`<option value="${m.id}" ${m.id===st.sel?.id?'selected':''}>${mLabel(m)}</option>`).join('')}</select>`:'';
 const ptTag=p=>{const k=ptState(p);return `<span class="st-tag st-${k}">${PT_STATUS[k]}</span>`};
-const noMember=()=>`<div class="card center muted">담당 회원이 없어요.<br>회원 탭에서 이름·이메일로 찾거나 직접 등록하고,<br>마이 탭의 트레이너 코드를 회원에게 알려주세요.</div>`;
+/* 빈 화면: 한 줄 제목 + 안내 + (있으면) 버튼 하나 */
+const emptyCard=(title,hint,cta,fn)=>`<div class="card center empty"><b>${title}</b>${hint?`<div class="small muted">${hint}</div>`:''}${cta?`<button class="btn primary sm" onclick="${fn}">${cta}</button>`:''}</div>`;
+const noMember=()=>emptyCard('아직 담당 회원이 없어요','회원 탭에서 이름·이메일로 찾거나 직접 등록하고, 마이의 트레이너 코드를 회원에게 알려주세요.',st.tab==='members'?'':'회원 찾기',"go('members')");
 const migHint=()=>`<div class="card warn">DB 업데이트가 필요해요. Supabase SQL Editor에서 ${st.migMissing?.length?`아직 실행하지 않은 <b>${st.migMissing.map(n=>'migration_'+n).join(' · ')}</b>을`:'<b>supabase/</b> 폴더의 <b>migration_002 ~ 012</b>을'} 번호 순서대로 실행해 주세요. (인바디 · 간편 로그인 · 회원 코드 · 기록 수정 · 약관 동의 · 회원 탈퇴)</div>`;
 
 function openPT(memberId){resetHF();st.sel=st.members.find(m=>m.id===memberId)||st.sel;st.draft=newDraft();st.tab='record';reload();window.scrollTo(0,0)}
@@ -641,11 +662,11 @@ function openPT(memberId){resetHF();st.sel=st.members.find(m=>m.id===memberId)||
 function trainerHomeView(){
   const t=today(),ws=weekStart(t),we=addDays(ws,6),ms=t.slice(0,7);
   const days={};(st.mlogs||[]).forEach(l=>{(days[l.user_id]??=new Set()).add(l.log_date)});
-  const rows=activeMembers().map(m=>{const ds=[...(days[m.id]||[])];return{m,wk:ds.filter(d=>d>=ws&&d<=we).length,mo:ds.filter(d=>d.slice(0,7)===ms).length,last:ds.sort().pop()||''}});
+  const rows=activeMembers().map(m=>{const ds=[...(days[m.id]||[])],dots=[...Array(7)].map((_,i)=>ds.includes(addDays(ws,i)));return{m,dots,wk:ds.filter(d=>d>=ws&&d<=we).length,mo:ds.filter(d=>d.slice(0,7)===ms).length,last:ds.sort().pop()||''}});
   const todayPT=st.trainerPT.filter(p=>p.pt_date===t&&p.status!=='canceled').length;
   const n15=rows.filter(r=>r.mo>=15).length,w4=rows.filter(r=>r.wk>=4).length,idle=rows.filter(r=>!r.last||daysSince(r.last)>=2).length;   /* 2일 이상 쉰 회원: 마지막 운동이 2일 전 이상(최근 30일 기록 없음 포함) */
   const F=st.dashF||'',pass={n15:r=>r.mo>=15,w4:r=>r.wk>=4,idle:r=>!r.last||daysSince(r.last)>=2},shown=F?rows.filter(pass[F]):rows;
-  const row=r=>`<button class="mrow" onclick="openMember('${r.m.id}')" aria-label="${esc(r.m.name)} 운동 기록 보기"><div class="mn"><b>${esc(r.m.name)}</b><span class="small muted">${esc(r.m.member_code||'')}${r.last?` · 마지막 ${shortD(r.last)}${daysSince(r.last)>=2?` (${daysSince(r.last)}일 전)`:''}`:' · 기록 없음'}</span></div><div class="mc"><b>${r.wk}</b><span>이번 주</span></div><div class="mc"><b>${r.mo}</b><span>${+t.slice(5,7)}월</span></div><span class="mgo">›</span></button>`;
+  const row=r=>`<button class="mrow" onclick="openMember('${r.m.id}')" aria-label="${esc(r.m.name)} 운동 기록 보기"><div class="mn"><b>${esc(r.m.name)}</b><span class="wdots" aria-label="이번 주 운동한 날">${r.dots.map((on,i)=>`<i class="${on?'on':''}${addDays(ws,i)===t?' t':''}"></i>`).join('')}</span><span class="small muted">${esc(r.m.member_code||'')}${r.last?` · 마지막 ${shortD(r.last)}${daysSince(r.last)>=2?` (${daysSince(r.last)}일 전)`:''}`:' · 기록 없음'}</span></div><div class="mc"><b>${r.wk}</b><span>이번 주</span></div><div class="mc"><b>${r.mo}</b><span>${+t.slice(5,7)}월</span></div><span class="mgo">›</span></button>`;
   return `<h2>회원 현황</h2><p class="sub">${fmtDate(t)} · <button class="inl" onclick="ptDay(today());go('pt')">오늘 PT ${todayPT}건 ›</button></p>
   ${activeMembers().length?`<div class="card hl"><div class="stats">${[['n15',n15,+t.slice(5,7)+'월 15회 이상'],['w4',w4,'이번 주 4회 이상'],['idle',idle,'2일 이상 쉼']].map(([k,n,l])=>`<button class="statb ${F===k?'on':''}" aria-pressed="${F===k}" onclick="dashFilter('${k}')"><b>${n}</b><span>${l}</span></button>`).join('')}</div><div class="small muted" style="text-align:center;margin-top:8px">전체 ${rows.length}명 · 숫자를 누르면 해당 회원만 보여요</div></div>
   <div class="mhead small muted"><span>회원</span><span>이번 주</span><span>${+t.slice(5,7)}월</span><span></span></div>
@@ -658,12 +679,40 @@ function nextPT(){return st.pts.filter(p=>p.status!=='canceled'&&ptState(p)!=='c
 /* 연속 운동일: 오늘(없으면 어제)부터 거꾸로 이어진 운동한 날 수 */
 function streak(){const ds=new Set(st.logs.map(l=>l.log_date));let d=ds.has(today())?today():addDays(today(),-1),n=0;while(ds.has(d)){n++;d=addDays(d,-1)}return n}
 function weekDays(){const f=weekStart(today());return new Set([...Array(7)].map((_,i)=>addDays(f,i)).filter(d=>st.logs.some(l=>l.log_date===d))).size}
+/* 믓 캐릭터(믓이): 네모 머리(ㅁ)·민트 바벨(ㅡ)·ㅅ 다리의 단순한 도형 캐릭터. 로고와 별개의 마스코트이며 로고 심볼은 건드리지 않는다.
+   연속 기록이 있으면 바벨을 들어 올리고(운동 중), 2일 이상 쉬면 앉아서 자는 모습. 모션 줄이기 설정이면 정지 그림 */
+function mascotSvg(mode){
+  const mv=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const A=(attr,vals,dur,extra='')=>mv?`<animate attributeName="${attr}" values="${vals}" keyTimes="0;.25;.5;.75;1" dur="${dur}" repeatCount="indefinite" ${extra}/>`:'';
+  const T=(vals,dur)=>mv?`<animateTransform attributeName="transform" type="translate" values="${vals}" keyTimes="0;.25;.5;.75;1" dur="${dur}" repeatCount="indefinite"/>`:'';
+  const C='#F2F0E9',G='#4FB3A0',I='#171717',P='#77736D';
+  if(mode==='train'){const d='1.6s';
+    return `<svg class="mascot" viewBox="0 0 120 120" role="img" aria-label="열심히 운동하는 믓이"><line x1="14" y1="108" x2="106" y2="108" stroke="#333" stroke-width="2"/>
+    <line x1="60" y1="84" x2="46" y2="106" stroke="${C}" stroke-width="6" stroke-linecap="square">${A('y1','84;90;84;84;84',d)}</line>
+    <line x1="60" y1="84" x2="74" y2="106" stroke="${C}" stroke-width="6" stroke-linecap="square">${A('y1','84;90;84;84;84',d)}</line>
+    <line x1="52" y1="66" x2="34" y2="70" stroke="${C}" stroke-width="5" stroke-linecap="square">${A('y1','66;72;66;66;66',d)}${A('y2','70;72;26;26;70',d)}</line>
+    <line x1="68" y1="66" x2="86" y2="70" stroke="${C}" stroke-width="5" stroke-linecap="square">${A('y1','66;72;66;66;66',d)}${A('y2','70;72;26;26;70',d)}</line>
+    <g>${T('0 0;0 6;0 0;0 0;0 0',d)}<rect x="50" y="62" width="20" height="22" rx="2" fill="${C}"/><rect x="47" y="34" width="26" height="24" rx="2" fill="${C}"/>
+      <rect x="53" y="44" width="4" height="6" fill="${I}"/><rect x="63" y="44" width="4" height="6" fill="${I}"/><path d="M52 41 L58 43 M68 41 L62 43" stroke="${I}" stroke-width="2"/><rect x="56" y="52" width="8" height="2" fill="${I}"/></g>
+    <g>${T('0 0;0 2;0 -44;0 -44;0 0',d)}<rect x="20" y="68" width="80" height="4" fill="${G}"/><rect x="13" y="60" width="7" height="20" fill="${P}"/><rect x="100" y="60" width="7" height="20" fill="${P}"/></g>
+    <path d="M82 38 q3 5 0 8 q-3 -3 0 -8z" fill="${G}" opacity="0">${mv?`<animate attributeName="opacity" values="0;0;0;1;0" keyTimes="0;.25;.5;.75;1" dur="${d}" repeatCount="indefinite"/>`:''}</path></svg>`}
+  const d='3s',z=(x,y,fs,b)=>`<text x="${x}" y="${y}" font-family="IBM Plex Mono,monospace" font-size="${fs}" font-weight="700" fill="${G}" opacity="${mv?0:1}">z${mv?`<animate attributeName="opacity" values="0;1;0" dur="${d}" begin="${b}s" repeatCount="indefinite"/><animate attributeName="y" values="${y};${y-16}" dur="${d}" begin="${b}s" repeatCount="indefinite"/>`:''}</text>`;
+  return `<svg class="mascot" viewBox="0 0 120 120" role="img" aria-label="쉬고 있는 믓이"><line x1="6" y1="108" x2="114" y2="108" stroke="#333" stroke-width="2"/>
+    <rect x="8" y="96" width="5" height="12" fill="${P}"/><rect x="13" y="102" width="40" height="4" fill="${G}"/><rect x="53" y="96" width="5" height="12" fill="${P}"/>
+    <line x1="68" y1="99" x2="102" y2="99" stroke="${C}" stroke-width="6" stroke-linecap="square"/>
+    <line x1="76" y1="78" x2="86" y2="94" stroke="${C}" stroke-width="5" stroke-linecap="square"/>
+    <rect x="62" y="68" width="18" height="26" rx="2" fill="${C}">${A('y','68;67;68;68;68','3s')}</rect>
+    <g>${T('0 0;0 -1.5;0 0;0 0;0 0','3s')}<rect x="59" y="40" width="24" height="22" rx="2" fill="${C}"/><path d="M63 51 h6 M73 51 h6" stroke="${I}" stroke-width="2"/><rect x="69" y="55" width="4" height="3" fill="${I}"/></g>
+    ${z(88,38,15,0)}${z(96,28,12,1)}${z(103,19,10,2)}</svg>`}
+const mascotView=(sk,idle)=>{const train=sk>0;
+  return `<div class="stage">${mascotSvg(train?'train':'rest')}<div><b>${train?'이 기세 그대로.':idle==null?'첫 쇠질을 기다리는 중':`${idle}일째 쉬는 중`}</b><span>${train?`${sk}일 연속 쇠질 중이에요`:idle==null?'기록을 남기면 믓이가 일어나요':'오늘 한 건 하면 믓이가 일어나요'}</span></div></div>`};
 function homeView(){
   const me=st.me,r=recommend(),ups=nextPT().slice(0,3);
   const idle=st.logs.length?daysSince(st.logs[0].log_date):null,did=idle===0,sk=streak();
   const head=did?'오늘 한 건 했다.':idle==null?'첫 쇠질, 가볍게.':idle>=7?'쇠가 기다린다.':'오늘도 좀 들어볼까?';
   return `<h2>${head}</h2><p class="sub">${fmtDate(today())}${idle>=7?` · 마지막 운동 ${idle}일 전`:''}</p>
   <div class="hero"><div class="n ${sk?'hot':''}">${sk}</div><div class="side"><b>${sk?'일 연속<br>쇠질 중':'연속 기록<br>0일'}</b><span>이번 주 ${weekDays()}/7일 · ${idle==null?'아직 기록 없음':idle===0?'오늘 운동함':`마지막 ${idle}일 전`}</span></div></div>
+  ${mascotView(sk,idle)}
   ${weekStrip()}
   ${r.warns.map(l=>`<div class="card warn">직전 피드백에 통증/부상 언급이 있어요 (${esc(l.exercise)}): “${esc(l.feedback)}”<br>무리하지 말고 무게를 낮추거나 해당 부위를 쉬어가세요.</div>`).join('')}
   <div class="card hl"><div class="row between"><h3 style="margin:0">오늘의 추천 · ${esc(r.pick.label)}</h3><span class="tag">${esc(levelName(r.level))}</span></div>
@@ -677,7 +726,7 @@ function weekStrip(){
   const dot=d=>{const done=st.logs.some(l=>l.log_date===d&&l.is_pt)||st.pts.some(p=>p.pt_date===d&&ptState(p)==='completed'),plan=!done&&st.pts.some(p=>p.pt_date===d&&p.status!=='canceled'&&ptState(p)!=='completed');
     return (done?'<em class="dpd"></em>':'')+(plan?'<em class="dpp"></em>':'')+(st.inbody.some(x=>x.measured_on===d)?'<em class="db"></em>':'')};
   return `<div class="card week" data-swipe="week"><div class="row between"><div class="row" style="gap:6px;min-width:0"><b>${+days[3].slice(5,7)}월 ${st.week===0?'이번 주 ':''}운동 기록</b>${st.week===0?'':`<button class="chip" style="min-height:32px;padding:0 10px" onclick="st.week=0;render()">이번 주</button>`}</div><div class="row" style="gap:8px">${navBtn('wk(-1)','이전 주',-1)}${navBtn('wk(1)','다음 주',1)}</div></div>
-  <div class="wk">${days.map((d,i)=>`<button class="${d===today()?'today':''} ${st.logs.some(l=>l.log_date===d)?'tr':''}" onclick="openDay('${d}')"><span>${'MTWTFSS'[i]}</span><b>${+d.slice(8)}</b><i>${dot(d)}</i></button>`).join('')}</div>
+  <div class="wk">${days.map((d,i)=>`<button class="${d===today()?'today':''} ${st.logs.some(l=>l.log_date===d)?'tr':''} ${st.justSaved&&d===today()?'pop':''}" onclick="openDay('${d}')"><span>${'MTWTFSS'[i]}</span><b>${+d.slice(8)}</b><i>${dot(d)}</i></button>`).join('')}</div>
   <div class="legend"><em class="dfill"></em>운동한 날<em class="dpd"></em>PT 완료<em class="dpp"></em>PT 예정<em class="db"></em>인바디</div></div>`;
 }
 function wk(n){st.week+=n;render()}
@@ -807,6 +856,12 @@ async function saveTrainerNote(logId,note){   /* 비고: 트레이너만 읽는 
   if(note)ok(await sb.from('log_trainer_notes').upsert({log_id:logId,note,updated_at:new Date().toISOString()},{onConflict:'log_id'}));
   else ok(await sb.from('log_trainer_notes').delete().eq('log_id',logId));
   (st.tnotes??={})[logId]=note}
+/* 저장 순간의 보상: 짧은 진동 + 저장 버튼 반짝 + (오늘 칸 채워지기) */
+function celebrate(pr){
+  st.justSaved=true;
+  try{navigator.vibrate&&navigator.vibrate(pr?[30,50,30]:25)}catch(e){}
+  const b=document.querySelector('.savebar .btn.primary');if(b){b.classList.remove('stamp');void b.offsetWidth;b.classList.add('stamp')}
+}
 function saveLog(){return run(async()=>{
   if(st.saving)return;   /* 저장 중 두 번 눌러도 한 번만 저장 */
   const d=st.draft,tid=targetId();
@@ -849,7 +904,7 @@ function saveLog(){return run(async()=>{
   try{await loadData()}catch(e){toast('저장은 됐어요. 목록을 새로 불러오지 못했어요')}
   if(d.id){const b=st.editFrom;st.editFrom=null;st.draft=newDraft();go(b||'history');return toast('수정했어요')}
   if(inRoutine){const R=st.routine;if(R.i+1<R.items.length){R.i++;loadItem(R.items[R.i]);st.draft.date=d.date;st.draft.auto=d.auto;render();return toast(prs.length?`오, 이건 좀 믓지다. ${prs[0].newBest}kg 신기록 · 다음: ${R.items[R.i].ex}`:`좋아. 다음은 ${R.items[R.i].ex}`)}st.routine=null}
-  render();toast(prs.length?`오, 이건 좀 믓지다. ${prs[0].exercise} ${prs[0].newBest}kg 신기록${prs.length>1?` 외 ${prs.length-1}`:''}`:coaching()?'오늘의 쇠질 완료.':rows.length>1?`오늘도 ${rows.length}건 했다.`:'오늘도 한 건 했다.');
+  render();celebrate(prs.length>0);toast(prs.length?`오, 이건 좀 믓지다. ${prs[0].exercise} ${prs[0].newBest}kg 신기록${prs.length>1?` 외 ${prs.length-1}`:''}`:coaching()?'오늘의 쇠질 완료.':rows.length>1?`오늘도 ${rows.length}건 했다.`:'오늘도 한 건 했다.');
   }finally{st.saving=false;const b2=document.querySelector('.savebar .btn.primary');if(b2){b2.disabled=false;b2.textContent=d.id?'수정 저장':'저장하기'}}
 })}
 
@@ -894,7 +949,7 @@ function exDetail(list,limit){
 }
 function histResults(){
   let list=filteredLogs();const {ex,limit,sort}=st.hf;
-  if(!list.length)return st.hf.date?`<div class="card center muted">선택한 날짜에 운동 기록이 없어요<button class="btn primary" onclick="recordOn('${st.hf.date}')">이 날짜로 운동 기록하기</button></div>`:'<div class="card center muted">조건에 맞는 기록이 없어요</div>';
+  if(!list.length)return st.hf.date?`<div class="card center muted">선택한 날짜에 운동 기록이 없어요<button class="btn primary" onclick="recordOn('${st.hf.date}')">이 날짜로 운동 기록하기</button></div>`:emptyCard('조건에 맞는 기록이 없어요','검색어나 부위 필터를 바꿔 보세요');
   if(sort==='asc')list=[...list].reverse();   /* st.logs는 최신순으로 로드됨 */
   const more=list.length>limit?`<button class="btn" onclick="moreHist()">더 보기 (${list.length-limit}건 남음)</button>`:'';
   if(ex&&list.every(l=>l.exercise===ex))return exDetail(list,limit)+more;
@@ -1135,7 +1190,7 @@ function inbodyView(){
     return `<div class="card"><div class="metric"><div><div class="small muted">${l} · ${fmtShort(L.measured_on)}</div><b>${num(L[k])}<span class="small muted"> ${u}${k==='weight'?bmi(num(L[k])):''}</span></b></div><div class="small muted">지난번 대비 ${dlt(num(L[k]),P?num(P[k]):null)}<br>처음 대비 ${dlt(num(L[k]),num(F[k]))}</div></div>${spark(asc.map(r=>num(r[k])),c)}</div>`}).join('')
   +`<div class="card" style="padding:8px 10px"><div class="row between" style="padding:6px 4px"><b>측정 기록 ${rec.length}건</b><button class="chip ${st.hf.edit?'on':''}" style="min-height:36px" onclick="hfEdit()">삭제 모드 ${st.hf.edit?'ON':'OFF'}</button></div>
   <table class="tbl" style="font-size:12px"><thead><tr><th>날짜</th><th>체중</th><th>골격근</th><th>체지방</th><th>체지방률</th><th>내장</th>${st.hf.edit?'<th></th>':''}</tr></thead><tbody>${rec.map(r=>`<tr><td class="d">${fmtShort(r.measured_on)}</td><td>${f1(r.weight)}</td><td>${f1(r.muscle)}</td><td>${f1(r.fat_mass)}</td><td>${r.fat_pct!=null?r.fat_pct+'%':'-'}</td><td>${f1(r.visceral_fat)}</td>${st.hf.edit?`<td><button class="btn sm danger" onclick="delInbody('${r.id}')">삭제</button></td>`:''}</tr>`).join('')}</tbody></table></div>`
-  :'<div class="card center muted">아직 인바디 기록이 없어요</div>'}`;
+  :emptyCard('아직 인바디 기록이 없어요','위에서 체중·골격근량·체지방을 남기면 변화가 그래프로 보여요')}`;
 }
 function saveInbody(){if(st.savingIb)return;st.savingIb=true;const bt=document.querySelector('[onclick="saveInbody()"]');if(bt){bt.disabled=true;bt.textContent='저장 중…'}   /* 두 번 눌러도 한 번만 */
   return run(async()=>{
@@ -1165,7 +1220,7 @@ function classView(){
   ${ups.length?`<div class="card"><h3>다가오는 PT</h3>${ups.map(p=>`<div class="item"><div><b>${tm(p)}</b>${p.goal?`<div class="small muted">${esc(p.goal)}</div>`:''}</div>${ptTag(p)}</div>`).join('')}</div>`:''}
   <h3 class="sec">PT 기록 · 트레이너 피드백</h3>
   ${parts.length>1?`<div class="chips" style="margin-bottom:6px"><button class="chip ${cp?'':'on'}" onclick="classPartSet('')">전체</button>${parts.map(x=>`<button class="chip ${cp===x?'on':''}" onclick="classPartSet('${x}')">${partLabel(x)}</button>`).join('')}</div>`:''}
-  ${dates.length?dates.map(d=>`<div class="date">${fmtDate(d)}${goalOf(d)?` · ${esc(goalOf(d))}`:''}</div>${by[d].map(l=>logCard(l,true)).join('')}`).join(''):`<div class="card center muted">${cp?partLabel(cp)+' 수업 기록이 없어요':'아직 PT 수업 기록이 없어요'}</div>`}
+  ${dates.length?dates.map(d=>`<div class="date">${fmtDate(d)}${goalOf(d)?` · ${esc(goalOf(d))}`:''}</div>${by[d].map(l=>logCard(l,true)).join('')}`).join(''):emptyCard(cp?partLabel(cp)+' 수업 기록이 없어요':'아직 PT 수업 기록이 없어요','트레이너가 수업을 기록하면 피드백과 함께 여기에 쌓여요')}
   ${all.length>dates.length?`<button class="btn" onclick="st.classLimit+=10;render()">더 보기 (${all.length-dates.length}회 남음)</button>`:''}`;
 }
 function classPartSet(p){st.classPart=p;st.classLimit=10;render()}
@@ -1289,8 +1344,9 @@ function render(){
   if(!navTab())st.tab=tabList()[0][0];
   /* 자동으로 정해진 기록 날짜는 항상 오늘로 맞춘다 (자정 이후·다음날 복원 시 어제 날짜로 저장되는 것 방지). 직접 고른 날짜·수정 중 기록은 유지 */
   if(st.draft&&st.draft.auto&&!st.draft.id&&st.draft.date!==today())st.draft.date=today();
-  app.innerHTML=headerView()+`<main>${EYEBROW[st.tab]?`<div class="eyebrow">${EYEBROW[st.tab]}</div>`:''}${V[st.tab]()}</main>`+navView()+(st.wd?withdrawSheet():'');
+  app.innerHTML=headerView()+`<main>${EYEBROW[st.tab]?`<div class="eyebrow">${EYEBROW[st.tab]}</div>`:''}${st.loading?skeletonView():V[st.tab]()}</main>`+navView()+(st.wd?withdrawSheet():'');
   syncHistory();saveUi();
+  if(st.justSaved&&st.tab==='home')st.justSaved=false;
 }
 boot();checkUpdate();
 </script>
