@@ -101,7 +101,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await open(b);await p.click('nav >> text=기록');await pick(p,0,'벤치프레스','벤치');
  check('013 회원: 메모는 처음부터 입력칸 1개 (버튼 아님)',(await p.locator('textarea').count())===1&&(await p.locator('label[for=rec-fb-0]').innerText()).trim()==='메모'&&(await p.locator('text=+ 메모 추가').count())===0);
  p=await openT(b);
- check('022 트레이너 탭바: 홈·회원관리·PT·마이 (기록 없음)',(await p.locator('nav button').allInnerTexts()).map(x=>x.trim()).join()==='홈,회원관리,PT,마이');
+ check('022 트레이너 탭바: 홈·회원·PT·마이 (기록 없음)',(await p.locator('nav button').allInnerTexts()).map(x=>x.trim()).join()==='홈,회원,PT,마이');
  await p.evaluate(()=>{__DB.pt_schedules.push({id:'t9',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(100);await p.locator('.pb').first().click();await p.click('text=수업 기록하기');await p.waitForTimeout(250);
  check('022 PT 시트의 수업 기록하기 → 기록 화면, 탭은 PT',(await p.locator('main h2').innerText())==='수업 기록'&&(await p.locator('nav button.on').innerText()).trim()==='PT');
@@ -222,9 +222,9 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await openT(b);await p.evaluate(()=>{__DB.profiles.find(x=>x.id==='m1').trainer_id=null;__DB.profiles.find(x=>x.id==='m1').former_trainer_id='u1';__DB.pt_schedules.push({id:'f1',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
  const fm=await p.evaluate(()=>({n:st.members.length,former:st.members[0]?.former,act:activeMembers().length}));
  check('033 연결이 해제된 회원도 트레이너 회원 목록에 남음(연결 해제 표시)',fm.n===1&&fm.former===true&&fm.act===0,JSON.stringify(fm));
- await p.click('nav >> text=회원관리');await p.waitForTimeout(100);
+ await p.click('nav >> text=회원');await p.waitForTimeout(100);
  const mp=await p.locator('main').innerText();
- check('033 회원관리: 연결 해제 안내 + 수업 기록 버튼만(인바디 없음)',mp.includes('연결이 해제된 회원')&&mp.includes('수업 기록')&&!(await p.locator('main button:has-text("인바디")').count()));
+ check('033 회원: 연결 해제 안내 + 수업 기록 버튼만(인바디 없음)',mp.includes('연결이 해제된 회원')&&mp.includes('수업 기록')&&!(await p.locator('main button:has-text("인바디")').count()));
  await p.click('nav >> text=홈');await p.waitForTimeout(80);
  check('033 홈 현황 목록에는 연결 해제 회원이 빠짐',(await p.locator('.mrow').count())===0);
  // 021 트레이너 PT 시간표
