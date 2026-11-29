@@ -207,6 +207,10 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('027 내 정보 저장',(await p.evaluate(()=>st.me.name))==='새이름');
  check('028 하위 화면: 상단 로고 없음, 좌측 상단 뒤로가기, 우측 상단 저장, 탈퇴는 내 정보 하단 작게',!(await p.locator('header .wm, header svg:not(.backic svg)').count())&&(await p.locator('.subhead .backic').count())===1&&(await p.locator('.subhead .hact').innerText())==='저장'&&(await p.locator('main .tiny').innerText())==='회원 탈퇴');
  await p.click('.backic');check('028 마이 하단은 로그아웃 텍스트만, 탈퇴 버튼 없음',(await p.locator('main .tiny').innerText())==='로그아웃'&&!(await p.locator('main').innerText()).includes('회원 탈퇴')&&(await p.locator('header .wm').count())===0);
+ p=await open(b);await seed(p);await p.evaluate(()=>{__DB.profiles.find(x=>x.id==='u1').trainer_id='u9';__DB.profiles.push({id:'u9',email:'t@x.com',name:'박트레이너',role:'trainer',level:'고급',onboarded:true,terms_agreed_at:'2026-01-01'});__DB.pt_schedules.push({id:'k1',member_id:'u1',trainer_id:'u9',pt_date:addDays(today(),-3),pt_time:'10:00',goal:'',status:'scheduled'},{id:'k2',member_id:'u1',trainer_id:'u9',pt_date:addDays(today(),3),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>go('class'))});
+ const cv=await p.locator('main').innerText();
+ check('029 회원 PT 탭: 큰 제목 PT 하나만(영문 라벨 중복 없음)',(await p.locator('main .eyebrow').count())===0&&(await p.locator('main h2').count())===1);
+ check('029 회원 PT 탭: 예정 PT만 보이고 지난(완료) PT 카드는 없음',cv.includes('다가오는 PT')&&!cv.includes('지난 PT'),cv.slice(0,200));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(120);
