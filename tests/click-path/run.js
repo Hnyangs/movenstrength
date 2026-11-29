@@ -231,6 +231,19 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await openT(b);await p.evaluate(()=>{__DB.profiles.push({id:'m2',email:'b@y.com',name:'박두번째',role:'member',level:'초급',trainer_id:'u1',onboarded:true,terms_agreed_at:'2026-01-01',member_code:'M222222',is_managed:false});__DB.pt_schedules.push({id:'a1',member_id:'m2',trainer_id:'u1',pt_date:today(),pt_time:'23:00',goal:'',status:'scheduled'});return loadData().then(()=>{st.sel=st.members.find(m=>m.id==='m1');render()})});
  await p.click('nav >> text=기록');await p.waitForTimeout(300);
  check('034 기록 탭을 열면 오늘 PT 회원(박두번째)이 자동 선택됨',(await p.evaluate(()=>st.sel.id))==='m2'&&(await p.locator('main h2').innerText()).includes('수업 기록'));
+ // 035 폰 뒤로가기
+ p=await open(b);await seed(p);await p.click('nav >> text=마이');await p.click('.namebtn');await p.waitForTimeout(100);
+ check('035 내 정보 화면에서 시작: 하위 화면',(await p.evaluate(()=>isSub()))===true);
+ await p.goBack();await p.waitForTimeout(200);
+ check('035 폰 뒤로가기 → 마이 화면으로(앱 안에 머묾)',(await p.locator('.namebtn').count())===1&&p.url().includes('app.test'));
+ await p.click('.namebtn');await p.waitForTimeout(100);await p.click('.backic');await p.waitForTimeout(200);await p.click('.namebtn');await p.waitForTimeout(100);await p.goBack();await p.waitForTimeout(200);
+ check('035 ← 버튼으로 나갔다 다시 들어가도 기록이 꼬이지 않고 뒤로가기 한 번에 마이',(await p.locator('.namebtn').count())===1&&p.url().includes('app.test'));
+ p=await openT(b);await p.evaluate(()=>{__DB.pt_schedules.push({id:'bk',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
+ await p.click('nav >> text=일정');await p.locator('.pb').first().click();await p.waitForTimeout(100);
+ check('035 PT 시트가 열려 있음',(await p.locator('.sheet').count())===1);
+ await p.goBack();await p.waitForTimeout(200);
+ check('035 폰 뒤로가기 → 시트만 닫히고 일정 탭 유지',(await p.locator('.sheet').count())===0&&(await p.locator('nav button.on').innerText()).trim()==='일정');
+ check('035 흰 카드의 민트 숫자는 진한 민트',(await (async()=>{await p.click('nav >> text=홈');return p.evaluate(()=>getComputedStyle(document.querySelector('.card.hl .statb b')).color)})())==='rgb(44, 122, 107)');
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
