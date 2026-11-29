@@ -64,7 +64,7 @@ Vanilla JS, no framework or modules; order in the `<script>`: config → domain 
 - **Dates**: use `today()` / `localDate()` (timezone-corrected `YYYY-MM-DD`), not `toISOString()` directly.
 
 ## Trainer nav / dashboard (latest)
-Coaching tabs are 홈 · 회원관리 · PT · 마이 (no 기록 tab; `record` highlights PT via `SUB_TABS`; a trainer reaches it from the PT detail sheet's 수업 기록하기 → `openPT`, with a ‹ PT back link). Trainer 홈 = 회원 현황 dashboard (`trainerHomeView`: per member 이번 주 / 이번 달 운동 횟수 = distinct log days incl. PT, from `st.mlogs`; row → `openMember` → history with ‹ 홈, `st.histFrom='home'`); schedules and PT requests live only in the PT tab. The exercise chooser has no 자주 한 운동 shortcuts; in coaching it has no part buttons (search only; 직접 추가 uses 전신). `saveInbody` has a `st.savingIb` double-tap guard.
+Coaching tabs are 홈 · 회원관리 · PT · 마이 (no 기록 tab; `record` highlights PT via `SUB_TABS`; a trainer reaches it from the PT detail sheet's 수업 기록하기 → `openPT`, with a ‹ PT back link). Trainer 홈 = 회원 현황 dashboard (`trainerHomeView`: per member 이번 주 / 이번 달 운동 횟수 = distinct log days incl. PT, from `st.mlogs`; row → `openMember` → history with ‹ 홈, `st.histFrom='home'`); schedules and PT requests live only in the PT tab. The exercise chooser has no 자주 한 운동 shortcuts; the trainer's 수업 기록 uses the same chooser as members. `saveInbody` has a `st.savingIb` double-tap guard.
 
 **PT status (011)**: only trainers create/edit/delete PT rows; members have no PT request. State is derived in `ptState(p)`: 예정 → 진행중 (from start time) → 완료 (start + `PT_MIN`=60 min, or stored `completed`); 수정 is an action (시간 수정), not a status. Detail sheet: 수업 기록하기 / 시간 수정 (`ptEdit` reuses `ptSheet`) / 삭제 (`ptDelete`). PT/home re-render every minute (not while typing).
 
@@ -75,3 +75,4 @@ Member chooser: no exercise list until the user types a search; picking a part (
 마이: no 마이 heading (only the MY eyebrow); the name row has a › button → `profile` route (`profileView`: 내 정보 form, ‹ 마이, `SUB_TABS` profile→my). UI wording is 트레이너 (never 강사).
 Header: no logo on tab screens (only DEV / DB-update tags); sub-screens (anything not in `tabList()`: history, inbody, level, profile, trainer record) get a sticky `.subhead` with a top-left back arrow (`subBack()`), and 내 정보 has 저장 top-right (`.hact`). 회원 탈퇴 is a small text link at the bottom of 내 정보; 로그아웃 is a small text link at the bottom of 마이. The logo remains on the login screen.
 Member PT tab: single big "PT" title (no eyebrow), only 예정/진행중 PTs are listed (no 지난 PT card); PT log history below stays.
+Trainer 수업 기록 uses exactly the same exercise chooser (search, slide part buttons, exercise dropdown) as the member record; only title (수업 기록), member select, and the 피드백/비고 fields differ.

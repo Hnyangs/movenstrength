@@ -261,7 +261,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-29.6';
+const BUILD='2026-11-29.7';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -718,9 +718,9 @@ function chooserHtml(it,k){
   const parts=[...PARTS,...Object.keys(st.exercises).filter(x=>!PARTS.includes(x))];
   return `<label class="lbl" for="ex-q-${k}">운동 검색</label>
   <input id="ex-q-${k}" class="input" type="search" placeholder="운동 이름으로 검색 (예: 벤치)…" value="${esc(it.q)}" oninput="exSearch(${k},this.value)" autocomplete="off" spellcheck="false">
-  ${coaching()?'':`<div class="lbl" id="ex-part-lbl-${k}">부위</div>`}
-  <div id="ex-part-${k}" class="chipscroll" role="group" aria-labelledby="ex-part-lbl-${k}" ${coaching()?'hidden':''}>${parts.map(x=>`<button class="chip ${it.part===x?'on':''}" aria-pressed="${it.part===x}" data-p="${esc(x)}" onclick="setPart(${k},this.dataset.p)">${esc(partLabel(x))}</button>`).join('')}</div>
-  ${it.part&&!coaching()?`<label class="lbl" for="ex-sel-${k}">운동</label><select id="ex-sel-${k}" class="input" onchange="exSel(${k},this.value)"><option value="">운동을 선택하세요</option>${allEx().filter(e=>e.part===it.part).map((e,i)=>`<option value="${i}">${esc(e.name)}</option>`).join('')}</select><div class="small muted" style="margin-top:6px">목록에 없으면 위 검색창에 이름을 입력해 직접 추가하세요</div>`:''}
+  <div class="lbl" id="ex-part-lbl-${k}">부위</div>
+  <div id="ex-part-${k}" class="chipscroll" role="group" aria-labelledby="ex-part-lbl-${k}">${parts.map(x=>`<button class="chip ${it.part===x?'on':''}" aria-pressed="${it.part===x}" data-p="${esc(x)}" onclick="setPart(${k},this.dataset.p)">${esc(partLabel(x))}</button>`).join('')}</div>
+  ${it.part?`<label class="lbl" for="ex-sel-${k}">운동</label><select id="ex-sel-${k}" class="input" onchange="exSel(${k},this.value)"><option value="">운동을 선택하세요</option>${allEx().filter(e=>e.part===it.part).map((e,i)=>`<option value="${i}">${esc(e.name)}</option>`).join('')}</select><div class="small muted" style="margin-top:6px">목록에 없으면 위 검색창에 이름을 입력해 직접 추가하세요</div>`:''}
   <div id="ex-res-${k}" class="res">${resultsHtml(k)}</div>
   ${(it.exercise||it.custom)?`<button class="btn ghost sm" style="margin-top:8px" onclick="cancelChoose(${k})">취소</button>`:''}`;
 }
@@ -739,7 +739,7 @@ function resultsHtml(k){
   const exact=list.some(e=>exNorm(e.name)===q);
   return head+shown.map((e,i)=>`<button class="exr" onclick="exPick(${k},${i})"><b>${esc(e.name)}</b><span class="tag">${esc(partLabel(e.part))}</span></button>`).join('')
     +(list.length>shown.length?`<button class="exr more" onclick="moreEx(${k})"><span class="muted">더 보기 (${list.length-shown.length}개)</span></button>`:'')
-    +(q&&!exact?`<button class="exr add" onclick="exAdd(${k})"><b>+ “${esc(raw)}” 직접 추가</b><span class="small muted">${coaching()?'':it.part?'부위: '+esc(partLabel(it.part)):'부위를 골라주세요'}</span></button>`:'')
+    +(q&&!exact?`<button class="exr add" onclick="exAdd(${k})"><b>+ “${esc(raw)}” 직접 추가</b><span class="small muted">${it.part?'부위: '+esc(partLabel(it.part)):'부위를 골라주세요'}</span></button>`:'')
     +(!q&&it.part&&!list.length?'<div class="small muted rh">이 부위에는 아직 운동이 없어요</div>':'');
 }
 function exSel(k,i){if(i==='')return;const r=allEx().filter(e=>e.part===item(k).part)[+i];if(!r)return;const it=item(k);it.exercise=r.name;it.custom=false;it.customName='';it.choosing=false;it.q='';render()}
@@ -748,7 +748,6 @@ function moreEx(k){item(k).lim+=20;document.getElementById('ex-res-'+k).innerHTM
 function setPart(k,p){const it=item(k);it.part=it.part===p?'':p;it.lim=8;render()}   /* 같은 부위를 다시 누르면 전체 부위 */
 function exPick(k,i){const r=st.exres?.[k]?.[i];if(!r)return;const it=item(k);it.part=r.part;it.exercise=r.name;it.custom=false;it.customName='';it.choosing=false;it.q='';render()}
 function exAdd(k){const it=item(k),v=(it.q||'').trim();if(!v)return;
-  if(!it.part&&coaching())it.part='전신';
   if(!it.part)return invalid('#ex-part-'+k,'부위를 먼저 골라주세요');
   if(v.length>60)return invalid('#ex-q-'+k,'운동 이름은 60자 이내로 입력해주세요');
   it.custom=true;it.customName=v;it.exercise='';it.choosing=false;it.q='';render();toast(`“${v}” 운동을 추가했어요`)}
