@@ -139,7 +139,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('017 탭바는 홈·기록·PT·마이 (인바디·수업 없음)',navT==='홈 기록 PT 마이',navT);
  await p.click('nav >> text=마이');await p.click('.card.menu:has-text("인바디")');await p.waitForTimeout(100);
  check('017 마이에서 인바디를 열면 마이가 켜져 있고 ‹ 마이로 돌아감',(await p.locator('nav button.on').innerText())==='마이'&&(await p.locator('.back').innerText()).includes('마이')&&(await p.locator('main h2').innerText())==='인바디');
- await p.click('.back');check('017 ‹ 마이 → 마이 화면',(await p.locator('main h2').innerText())==='마이');
+ await p.click('.back');check('017 ‹ 마이 → 마이 화면',(await p.locator('.namebtn').count())===1&&(await p.locator('main h2').count())===0);
  // 018 날짜: 달력 아이콘 + 오늘 날짜 버튼 (제목 줄 오른쪽)
  p=await open(b);await p.click('nav >> text=기록');const dbtn=p.locator('.datebtn');const dtxt=await dbtn.innerText();
  const pos=await p.evaluate(()=>{const h=document.querySelector('.top2 h2').getBoundingClientRect(),d=document.querySelector('.datebtn').getBoundingClientRect();return{sameRow:Math.abs((h.y+h.height/2)-(d.y+d.height/2))<30,right:d.x>h.x+h.width-10,icon:!!document.querySelector('.datebtn svg')}});
@@ -159,7 +159,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  const lv=await p.evaluate(()=>({cards:document.querySelectorAll('.lvc').length,cur:document.querySelectorAll('.lvc.on').length,names:[...document.querySelectorAll('.lvt b')].map(x=>x.innerText).join('|'),head:document.querySelector('.lvhead').innerText.replace(/\s+/g,' '),nav:document.querySelector('nav button.on').innerText,back:document.querySelector('.back').innerText}));
  check('020 등급 페이지: 카드 5개 v1~v5, 현재 등급 1개 강조',lv.cards===5&&lv.cur===1&&lv.names.startsWith('v1. 스타터')&&lv.names.endsWith('v5. 믓쟁이'),JSON.stringify(lv));
  check('020 등급 페이지: "OOO 님은 ‘등급’ 입니다." + 마이 탭 + ‹ 마이',/님은 ‘.+’ 입니다/.test(lv.head)&&lv.nav==='마이'&&lv.back.includes('마이'),JSON.stringify(lv));
- await p.click('.back');check('020 ‹ 마이 → 마이 화면',(await p.locator('main h2').innerText())==='마이');
+ await p.click('.back');check('020 ‹ 마이 → 마이 화면',(await p.locator('.namebtn').count())===1&&(await p.locator('main h2').count())===0);
  // 023 트레이너 홈 = 회원 현황 대시보드
  p=await openT(b);await p.evaluate(()=>{const d=today(),y=addDays(d,-1);__DB.workout_logs.push({id:'w1',user_id:'m1',log_date:d,part:'가슴',exercise:'벤치프레스',sets:[{w:40,r:10}],feedback:'',note:'',is_pt:true,imported:false,created_at:''},{id:'w2',user_id:'m1',log_date:d,part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''});return loadData().then(()=>render())});
  const dh=await p.locator('main').innerText();
@@ -196,6 +196,15 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.click('.statb:has-text("2일 이상")');check('026 필터 해제',(await p.locator('.statb.on').count())===0&&(await p.locator('.mrow').count())===1);
  await p.click('.inl');await p.waitForTimeout(100);
  check('026 오늘 PT 건수를 누르면 PT 탭(오늘)',(await p.locator('main h2').innerText())==='PT 일정'&&(await p.locator('nav button.on').innerText()).trim()==='PT');
+ // 027 마이: 제목 없음, 이름 › → 내 정보, 트레이너 명칭
+ p=await open(b);await seed(p);await p.click('nav >> text=마이');
+ const my=await p.locator('main').innerText();
+ check('027 마이: "마이" 제목 없음, 강사 표기 없음, 내 정보 카드는 마이에 없음',!(await p.locator('main h2').count())&&!my.includes('강사')&&!my.includes('생년월일'),my.slice(0,120));
+ await p.click('.namebtn');await p.waitForTimeout(100);
+ const pf=await p.locator('main').innerText();
+ check('027 이름 › → 내 정보 페이지(생년월일 등), ‹ 마이, 탭은 마이',pf.includes('내 정보')&&pf.includes('생년월일')&&(await p.locator('.back').innerText()).includes('마이')&&(await p.locator('nav button.on').innerText()).trim()==='마이');
+ await p.fill('#p-name','새이름');await p.click('text=저장하기');await p.waitForTimeout(250);
+ check('027 내 정보 저장',(await p.evaluate(()=>st.me.name))==='새이름');
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(120);
