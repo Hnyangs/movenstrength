@@ -1,0 +1,21 @@
+/* 믓 화면 점검용 가짜 Supabase (tests/click-path/run.js 전용). 실제 서버에 연결하지 않는다.
+   window.__SESSION=1 이면 로그인된 상태로 시작, window.__DELAY=ms 이면 insert 응답을 지연시킨다. */
+(()=>{const uid='u1';const D=window.__DB={profiles:[{id:uid,email:'m@x.com',name:'홍길동',role:'member',level:'초급',trainer_id:null,onboarded:true,terms_agreed_at:'2026-01-01',goal:'',center_name:'',member_code:'M000001',is_managed:false,fat_mass:null}],
+ workout_logs:[],inbody_records:[],pt_schedules:[],exercises:[{id:1,body_part:'가슴',name:'벤치프레스'}],member_notes:[]};
+ const days=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)};
+ for(let i=0;i<40;i++)D.workout_logs.push({id:'l'+i,user_id:uid,log_date:days(i*3),part:'가슴',exercise:'벤치프레스',sets:[{w:40,r:10}],feedback:'',note:'',is_pt:i===1,imported:false,created_at:''});
+ window.__calls=[];
+ class Q{constructor(t){this.t=t;this.f=[];this.op='select'}select(){return this}eq(k,v){this.f.push(r=>r[k]===v);return this}order(){return this}range(a,b){this.r=[a,b];return this}
+  maybeSingle(){this.one=1;return this}single(){this.one=1;return this}
+  insert(v){this.op='insert';this.v=v;return this}update(v){this.op='update';this.v=v;return this}delete(){this.op='delete';return this}upsert(v){this.op='insert';this.v=v;return this}
+  then(res,rej){window.__calls.push([this.t,this.op,this.v]);const T=D[this.t];let rows=T.filter(r=>this.f.every(f=>f(r)));
+   if(this.op==='insert'){const a=[].concat(this.v).map(x=>({id:'n'+Math.random(),...x}));T.push(...a);rows=a}
+   if(this.op==='update')rows.forEach(r=>Object.assign(r,this.v));
+   if(this.op==='delete')rows.forEach(r=>T.splice(T.indexOf(r),1));
+   if(this.r)rows=rows.slice(this.r[0],this.r[1]+1);
+   const out={data:this.one?rows[0]||null:rows,error:null};return(this.op==='insert'&&window.__DELAY?new Promise(r=>setTimeout(()=>r(out),window.__DELAY)):Promise.resolve(out)).then(res,rej)}}
+ let session=window.__SESSION?{user:{id:uid}}:null;
+ window.supabase={createClient:()=>({from:t=>new Q(t),rpc:(n,a)=>{window.__calls.push(['rpc',n,a]);if(n==='agree_terms')D.profiles[0].terms_agreed_at='now';return Promise.resolve({data:n==='my_trainer_code'?'1234':null,error:null})},
+  functions:{invoke:()=>Promise.resolve({data:{},error:null})},
+  auth:{getSession:async()=>({data:{session}}),getUser:async()=>({data:{user:{id:uid}}}),signOut:async()=>{session=null;return{}},
+   signInWithPassword:async()=>{session={user:{id:uid}};return{data:{user:{id:uid}},error:null}},signUp:async()=>({data:{},error:null}),signInWithOAuth:async()=>({error:null}),setSession:async()=>({error:null})}})};})();
