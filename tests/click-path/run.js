@@ -258,6 +258,12 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('036 현황 회원 줄에 이번 주 7칸 점, 운동한 날은 채워짐',(await p.locator('.mrow .wdots i').count())===7&&(await p.locator('.mrow .wdots i.on').count())===1);
  p=await open(b);await seed(p);await p.click('nav >> text=기록');await pick(p,0,'벤치프레스','벤치');await p.locator('.stp input').nth(1).fill('10');await p.click('text=저장하기');await p.waitForTimeout(250);
  check('036 저장하면 저장 버튼이 반짝(stamp)하고 오늘 칸 pop 예약',(await p.locator('.savebar .btn.stamp').count())===1&&(await p.evaluate(()=>st.justSaved))===true);
+ // 037 믓이 상태: 박수 · 왕관
+ p=await open(b);await seed(p);
+ await p.evaluate(()=>{const ws=weekStart(today());__DB.workout_logs.length=0;[0,1,2].map(i=>addDays(ws,i)).concat([today()]).forEach((d,i)=>__DB.workout_logs.push({id:'c'+i,user_id:'u1',log_date:d,part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''}));return loadData().then(()=>render())});
+ check('037 이번 주 4일 이상 운동(오늘 기록함) → 박수 치는 믓이',(await p.locator('.hero svg').getAttribute('aria-label')).startsWith('박수 치는 믓이')&&!(await p.locator('.hero svg').getAttribute('aria-label')).includes('왕관'));
+ await p.evaluate(()=>{const ms=today().slice(0,8);__DB.workout_logs.length=0;for(let i=1;i<=15;i++)__DB.workout_logs.push({id:'k'+i,user_id:'u1',log_date:ms+String(i).padStart(2,'0'),part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''});return loadData().then(()=>render())});
+ check('037 이번 달 15일 이상 → 왕관(오늘 기록이 없으면 자는 모습에도 씀)',(await p.locator('.hero svg').getAttribute('aria-label')).includes('왕관')&&(await p.locator('.hero svg path[fill="#D9A05B"]').count())===1);
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
