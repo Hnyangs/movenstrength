@@ -279,7 +279,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-29.17';
+const BUILD='2026-11-29.18';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -680,47 +680,48 @@ function nextPT(){return st.pts.filter(p=>p.status!=='canceled'&&ptState(p)!=='c
 function streak(){const ds=new Set(st.logs.map(l=>l.log_date));let d=ds.has(today())?today():addDays(today(),-1),n=0;while(ds.has(d)){n++;d=addDays(d,-1)}return n}
 function weekDays(){const f=weekStart(today());return new Set([...Array(7)].map((_,i)=>addDays(f,i)).filter(d=>st.logs.some(l=>l.log_date===d))).size}
 /* 믓이 캐릭터: 네모 머리(ㅁ)·민트 바벨(ㅡ)·ㅅ 다리의 단순한 도형 캐릭터. 로고와 별개의 마스코트이며 로고 심볼은 건드리지 않는다.
-   상태: 오늘 기록 없음 → 앉아서 자는 모습 / 오늘 기록함 → 바벨 들기 / 이번 주 4일 이상 → 박수 / 이번 달 15일 이상 → 왕관(모든 상태에 씀). 모션 줄이기 설정이면 정지 그림 */
-function mascotSvg(mode,crown){
+   상태: 오늘 기록 없음 → 앉아서 자는 모습 / 오늘 기록함 → 바벨 들기 / 이번 주 4일 이상 → 손 들고 깡총깡총 / 이번 달 15일 이상 → 폭죽(모든 상태에 터짐). 모션 줄이기 설정이면 정지 그림 */
+function mascotSvg(mode,fw){
   const mv=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const A=(attr,vals,dur,extra='')=>mv?`<animate attributeName="${attr}" values="${vals}" keyTimes="0;.25;.5;.75;1" dur="${dur}" repeatCount="indefinite" ${extra}/>`:'';
   const T=(vals,dur)=>mv?`<animateTransform attributeName="transform" type="translate" values="${vals}" keyTimes="0;.25;.5;.75;1" dur="${dur}" repeatCount="indefinite"/>`:'';
-  const C='#F2F0E9',G='#4FB3A0',I='#171717',P='#77736D',K='#D9A05B';
-  const crownAt=(x,y,w)=>crown?`<path d="M${x} ${y} L${x} ${y-9} L${x+w*.25} ${y-4} L${x+w*.5} ${y-12} L${x+w*.75} ${y-4} L${x+w} ${y-9} L${x+w} ${y}Z" fill="${K}"/>`:'';
-  const lab=(t)=>`role="img" aria-label="${t}${crown?' · 이번 달 15일 달성, 왕관을 썼어요':''}"`;
+  const C='#F2F0E9',G='#4FB3A0',I='#171717',P='#77736D',F='#B5C49C';
+  /* 폭죽: 모서리 두 곳에서 방사형 불꽃이 번갈아 터진다 (모션 줄이기면 정지한 불꽃) */
+  const burst=(cx,cy,col,begin)=>{const rays=[...Array(8)].map((_,i)=>{const a=i*Math.PI/4,c=Math.cos(a),n=Math.sin(a);return `M${(c*5).toFixed(1)} ${(n*5).toFixed(1)} L${(c*13).toFixed(1)} ${(n*13).toFixed(1)}`}).join(' ');
+    return `<g transform="translate(${cx} ${cy})"><g ${mv?'opacity="0"':''}><path d="${rays}" stroke="${col}" stroke-width="2.5" stroke-linecap="square"/>${mv?`<animateTransform attributeName="transform" type="scale" values=".2;1.1;1.3" dur="1.6s" begin="${begin}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="1.6s" begin="${begin}s" repeatCount="indefinite"/>`:''}</g></g>`};
+  const fws=fw?`<g class="fw">${burst(16,22,G,0)}${burst(104,20,F,.8)}${burst(60,8,C,1.2)}</g>`:'';
+  const lab=(t)=>`role="img" aria-label="${t}${fw?' · 이번 달 15일 달성, 폭죽이 터져요':''}"`;
   if(mode==='train'){const d='1.6s';
-    return `<svg class="mascot" viewBox="0 0 120 120" ${lab('열심히 운동하는 믓이')}><line x1="14" y1="108" x2="106" y2="108" stroke="#333" stroke-width="2"/>
+    return `<svg class="mascot" viewBox="0 0 120 120" ${lab('열심히 운동하는 믓이')}><line x1="14" y1="108" x2="106" y2="108" stroke="#333" stroke-width="2"/>${fws}
     <line x1="60" y1="84" x2="46" y2="106" stroke="${C}" stroke-width="6" stroke-linecap="square">${A('y1','84;90;84;84;84',d)}</line>
     <line x1="60" y1="84" x2="74" y2="106" stroke="${C}" stroke-width="6" stroke-linecap="square">${A('y1','84;90;84;84;84',d)}</line>
     <line x1="52" y1="66" x2="34" y2="70" stroke="${C}" stroke-width="5" stroke-linecap="square">${A('y1','66;72;66;66;66',d)}${A('y2','70;72;26;26;70',d)}</line>
     <line x1="68" y1="66" x2="86" y2="70" stroke="${C}" stroke-width="5" stroke-linecap="square">${A('y1','66;72;66;66;66',d)}${A('y2','70;72;26;26;70',d)}</line>
-    <g>${T('0 0;0 6;0 0;0 0;0 0',d)}<rect x="50" y="62" width="20" height="22" rx="2" fill="${C}"/><rect x="47" y="34" width="26" height="24" rx="2" fill="${C}"/>${crownAt(47,34,26)}
+    <g>${T('0 0;0 6;0 0;0 0;0 0',d)}<rect x="50" y="62" width="20" height="22" rx="2" fill="${C}"/><rect x="47" y="34" width="26" height="24" rx="2" fill="${C}"/>
       <rect x="53" y="44" width="4" height="6" fill="${I}"/><rect x="63" y="44" width="4" height="6" fill="${I}"/><path d="M52 41 L58 43 M68 41 L62 43" stroke="${I}" stroke-width="2"/><rect x="56" y="52" width="8" height="2" fill="${I}"/></g>
     <g>${T('0 0;0 2;0 -44;0 -44;0 0',d)}<rect x="20" y="68" width="80" height="4" fill="${G}"/><rect x="13" y="60" width="7" height="20" fill="${P}"/><rect x="100" y="60" width="7" height="20" fill="${P}"/></g>
     <path d="M82 38 q3 5 0 8 q-3 -3 0 -8z" fill="${G}" opacity="0">${mv?`<animate attributeName="opacity" values="0;0;0;1;0" keyTimes="0;.25;.5;.75;1" dur="${d}" repeatCount="indefinite"/>`:''}</path></svg>`}
-  if(mode==='clap'){const d='0.8s';
-    const hand=(x0,x1,side)=>`<line x1="${side?68:52}" y1="68" x2="${x0}" y2="16" stroke="${C}" stroke-width="5" stroke-linecap="square">${mv?`<animate attributeName="x2" values="${x0};${x1};${x0}" dur="${d}" repeatCount="indefinite"/>`:''}</line>`;
-    const fx=mv?`opacity="0"><animate attributeName="opacity" values="0;0;1;0" keyTimes="0;.45;.55;1" dur="${d}" repeatCount="indefinite"/>`:'>';
-    return `<svg class="mascot" viewBox="0 0 120 120" ${lab('박수 치는 믓이 · 이번 주 4일 이상 운동')}><line x1="14" y1="108" x2="106" y2="108" stroke="#333" stroke-width="2"/>
+  if(mode==='jump'){const d='0.8s',up=mv?`<animateTransform attributeName="transform" type="translate" values="0 0;0 -16;0 0" keyTimes="0;.5;1" calcMode="spline" keySplines=".3 .7 .4 1;.6 0 .7 .3" dur="${d}" repeatCount="indefinite"/>`:'';
+    return `<svg class="mascot" viewBox="0 0 120 120" ${lab('손 들고 깡총깡총 뛰는 믓이 · 이번 주 4일 이상 운동')}><line x1="14" y1="108" x2="106" y2="108" stroke="#333" stroke-width="2"/>${fws}
     <rect x="6" y="104" width="30" height="4" fill="${G}"/><rect x="2" y="98" width="5" height="10" fill="${P}"/><rect x="36" y="98" width="5" height="10" fill="${P}"/>
-    <line x1="60" y1="84" x2="50" y2="106" stroke="${C}" stroke-width="6" stroke-linecap="square"/><line x1="60" y1="84" x2="70" y2="106" stroke="${C}" stroke-width="6" stroke-linecap="square"/>
-    ${hand(42,58,0)}${hand(78,62,1)}
-    <g>${mv?`<animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 0" dur="${d}" repeatCount="indefinite"/>`:''}<rect x="50" y="62" width="20" height="22" rx="2" fill="${C}"/><rect x="47" y="34" width="26" height="24" rx="2" fill="${C}"/>${crownAt(47,34,26)}
-      <rect x="53" y="44" width="4" height="6" fill="${I}"/><rect x="63" y="44" width="4" height="6" fill="${I}"/><path d="M54 53 q6 5 12 0" stroke="${I}" stroke-width="2" fill="none"/></g>
-    <g stroke="${G}" stroke-width="2.5" stroke-linecap="square" ${fx}<path d="M60 9 v-6 M51 11 l-5 -4 M69 11 l5 -4"/></g></svg>`}
+    <rect x="48" y="106" width="24" height="3" fill="#333">${mv?`<animate attributeName="width" values="24;14;24" keyTimes="0;.5;1" dur="${d}" repeatCount="indefinite"/><animate attributeName="x" values="48;53;48" keyTimes="0;.5;1" dur="${d}" repeatCount="indefinite"/>`:''}</rect>
+    <g>${up}<line x1="60" y1="84" x2="50" y2="104" stroke="${C}" stroke-width="6" stroke-linecap="square"/><line x1="60" y1="84" x2="70" y2="104" stroke="${C}" stroke-width="6" stroke-linecap="square"/>
+      <line x1="50" y1="66" x2="36" y2="30" stroke="${C}" stroke-width="5" stroke-linecap="square"/><line x1="70" y1="66" x2="84" y2="30" stroke="${C}" stroke-width="5" stroke-linecap="square"/>
+      <rect x="50" y="62" width="20" height="22" rx="2" fill="${C}"/><rect x="47" y="34" width="26" height="24" rx="2" fill="${C}"/>
+      <rect x="53" y="44" width="4" height="6" fill="${I}"/><rect x="63" y="44" width="4" height="6" fill="${I}"/><path d="M54 53 q6 5 12 0" stroke="${I}" stroke-width="2" fill="none"/></g></svg>`}
   const d='3s',z=(x,y,fs,b)=>`<text x="${x}" y="${y}" font-family="IBM Plex Mono,monospace" font-size="${fs}" font-weight="700" fill="${G}" opacity="${mv?0:1}">z${mv?`<animate attributeName="opacity" values="0;1;0" dur="${d}" begin="${b}s" repeatCount="indefinite"/><animate attributeName="y" values="${y};${y-16}" dur="${d}" begin="${b}s" repeatCount="indefinite"/>`:''}</text>`;
-  return `<svg class="mascot" viewBox="0 0 120 120" ${lab('쉬고 있는 믓이')}><line x1="6" y1="108" x2="114" y2="108" stroke="#333" stroke-width="2"/>
+  return `<svg class="mascot" viewBox="0 0 120 120" ${lab('쉬고 있는 믓이')}><line x1="6" y1="108" x2="114" y2="108" stroke="#333" stroke-width="2"/>${fws}
     <rect x="8" y="96" width="5" height="12" fill="${P}"/><rect x="13" y="102" width="40" height="4" fill="${G}"/><rect x="53" y="96" width="5" height="12" fill="${P}"/>
     <line x1="68" y1="99" x2="102" y2="99" stroke="${C}" stroke-width="6" stroke-linecap="square"/>
     <line x1="76" y1="78" x2="86" y2="94" stroke="${C}" stroke-width="5" stroke-linecap="square"/>
     <rect x="62" y="68" width="18" height="26" rx="2" fill="${C}">${A('y','68;67;68;68;68','3s')}</rect>
-    <g>${T('0 0;0 -1.5;0 0;0 0;0 0','3s')}<rect x="59" y="40" width="24" height="22" rx="2" fill="${C}"/>${crownAt(59,40,24)}<path d="M63 51 h6 M73 51 h6" stroke="${I}" stroke-width="2"/><rect x="69" y="55" width="4" height="3" fill="${I}"/></g>
+    <g>${T('0 0;0 -1.5;0 0;0 0;0 0','3s')}<rect x="59" y="40" width="24" height="22" rx="2" fill="${C}"/><path d="M63 51 h6 M73 51 h6" stroke="${I}" stroke-width="2"/><rect x="69" y="55" width="4" height="3" fill="${I}"/></g>
     ${z(88,38,15,0)}${z(96,28,12,1)}${z(103,19,10,2)}</svg>`}
-/* 오늘 기록이 없으면 자는 모습, 오늘 기록했으면 바벨(이번 주 4일 이상이면 박수), 이번 달 15일 이상이면 왕관 */
+/* 오늘 기록이 없으면 자는 모습, 오늘 기록했으면 바벨(이번 주 4일 이상이면 깡총깡총), 이번 달 15일 이상이면 폭죽 */
 function mascotFor(){
   const t=today(),ms=t.slice(0,7),days=new Set(st.logs.map(l=>l.log_date));
   const done=days.has(t),month=[...days].filter(d=>d.slice(0,7)===ms).length;
-  return mascotSvg(!done?'rest':weekDays()>=4?'clap':'train',month>=15)}
+  return mascotSvg(!done?'rest':weekDays()>=4?'jump':'train',month>=15)}
 function homeView(){
   const me=st.me,r=recommend(),ups=nextPT().slice(0,3);
   const idle=st.logs.length?daysSince(st.logs[0].log_date):null,did=idle===0,sk=streak();
