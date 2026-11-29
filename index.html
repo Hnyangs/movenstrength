@@ -261,7 +261,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-29.7';
+const BUILD='2026-11-29.8';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -849,7 +849,7 @@ function tgFbRow(b){const r=b.closest('tr').nextElementSibling;r.hidden=!r.hidde
 /* 수정 권한: 회원은 PT가 아닌 본인 기록, 트레이너는 담당 회원의 PT 기록·가져온 기록 (migration_007 logs_update) */
 const canEdit=l=>coaching()?(l.is_pt||l.imported):!l.is_pt;
 /* 회원은 트레이너가 남긴 수업(PT) 기록을 수정·삭제할 수 없다 */
-const canDelete=l=>coaching()||!l.is_pt;
+const canDelete=l=>coaching()||!l.is_pt||!st.me.trainer_id;   /* 트레이너 연결이 끊긴 회원은 남은 수업(PT) 기록도 직접 삭제할 수 있다 (수정은 불가) */
 const editBtns=(l,sty='')=>(canEdit(l)||canDelete(l))?`<span class="row" style="gap:6px;display:inline-flex;${sty}">${canEdit(l)?`<button class="btn sm" onclick="editLog('${l.id}')">수정</button>`:''}${canDelete(l)?`<button class="btn sm danger" onclick="delLog('${l.id}')">삭제</button>`:''}</span>`:'';
 function editLog(id){const l=st.logs.find(x=>x.id===id);if(!l)return;
   st.routine=null;st.editFrom='history';
