@@ -217,8 +217,16 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('031 트레이너 마이 > 인바디: 탭은 마이, 뒤로가기는 마이',(await p.evaluate(()=>subBack()))==='my'&&(await p.locator('nav button.on').innerText()).trim()==='마이');
  await p.click('.backic');check('031 뒤로 → 마이 화면',(await p.locator('.namebtn').count())===1);
  p=await open(b);await seed(p);await p.evaluate(()=>{__DB.workout_logs.push({id:'pp1',user_id:'u1',log_date:today(),part:'가슴',exercise:'벤치프레스',sets:[{w:40,r:10}],feedback:'',note:'',is_pt:true,imported:false,created_at:''});return loadData().then(()=>render())});
- check('032 트레이너 연결 없는 회원은 남은 PT 기록 삭제 가능, 수정은 불가',(await p.evaluate(()=>{const l=st.logs.find(x=>x.id==='pp1');return canDelete(l)&&!canEdit(l)}))===true);
- await p.evaluate(()=>{st.me.trainer_id='u9'});check('032 트레이너가 연결되어 있으면 PT 기록은 삭제 불가',(await p.evaluate(()=>!canDelete(st.logs.find(x=>x.id==='pp1'))))===true);
+ check('032 회원은 트레이너가 남긴 PT 기록을 수정·삭제할 수 없음(연결 해제 후에도)',(await p.evaluate(()=>{const l=st.logs.find(x=>x.id==='pp1');return !canDelete(l)&&!canEdit(l)}))===true);
+ // 033 연결 해제된 회원은 트레이너 쪽에 남는다
+ p=await openT(b);await p.evaluate(()=>{__DB.profiles.find(x=>x.id==='m1').trainer_id=null;__DB.profiles.find(x=>x.id==='m1').former_trainer_id='u1';__DB.pt_schedules.push({id:'f1',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
+ const fm=await p.evaluate(()=>({n:st.members.length,former:st.members[0]?.former,act:activeMembers().length}));
+ check('033 연결이 해제된 회원도 트레이너 회원 목록에 남음(연결 해제 표시)',fm.n===1&&fm.former===true&&fm.act===0,JSON.stringify(fm));
+ await p.click('nav >> text=회원관리');await p.waitForTimeout(100);
+ const mp=await p.locator('main').innerText();
+ check('033 회원관리: 연결 해제 안내 + 수업 기록 버튼만(인바디 없음)',mp.includes('연결이 해제된 회원')&&mp.includes('수업 기록')&&!(await p.locator('main button:has-text("인바디")').count()));
+ await p.click('nav >> text=홈');await p.waitForTimeout(80);
+ check('033 홈 현황 목록에는 연결 해제 회원이 빠짐',(await p.locator('.mrow').count())===0);
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(120);

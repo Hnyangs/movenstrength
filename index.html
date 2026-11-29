@@ -261,7 +261,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-29.8';
+const BUILD='2026-11-29.9';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -465,7 +465,10 @@ async function loadExercises(){
 async function loadData(){
   const me=st.me;
   if(coaching()){
-    st.members=ok(await sb.from('profiles').select('*').eq('trainer_id',me.id).order('name'));
+    let mem;   /* 담당 회원 + 연결이 해제된 회원(수업 기록만 남음, migration_012) */
+    try{mem=ok(await sb.from('profiles').select('*').or(`trainer_id.eq.${me.id},former_trainer_id.eq.${me.id}`).order('name'))}
+    catch(e){mem=ok(await sb.from('profiles').select('*').eq('trainer_id',me.id).order('name'))}
+    st.members=mem.map(m=>({...m,former:m.trainer_id!==me.id}));
     st.sel=st.members.find(m=>m.id===st.sel?.id)||st.members[0]||null;
   }else if(me.role==='member'){
     st.me=ok(await sb.from('profiles').select('*').eq('id',me.id).single());
@@ -616,24 +619,25 @@ const histTab=()=>st.histFrom==='home'?'home':st.histFrom==='my'?'my':coaching()
 const SUB_TABS=()=>coaching()?{history:histTab(),inbody:st.ibFrom==='my'?'my':'members',record:'pt',profile:'my',level:'my'}:{history:st.histFrom==='home'?'home':'my',inbody:'my',level:'my',profile:'my'};
 const navTab=()=>tabList().some(([k])=>k===st.tab)?st.tab:SUB_TABS()[st.tab];
 const navView=()=>`<nav>${tabList().map(([k,i,l])=>`<button class="${navTab()===k?'on':''}" onclick="go('${k}')" aria-label="${l}">${ico(k)}${l}</button>`).join('')}</nav>`;
-const mLabel=m=>`${esc(m.name)} · ${esc(m.member_code||levelName(m.level))}${m.is_managed?' · 앱 미사용':''}`;
+const mLabel=m=>`${esc(m.name)} · ${esc(m.member_code||levelName(m.level))}${m.is_managed?' · 앱 미사용':''}${m.former?' · 연결 해제':''}`;
+const activeMembers=()=>st.members.filter(m=>!m.former);
 const memberSelect=()=>st.members.length?`<select class="input" style="margin-bottom:12px" onchange="selectMember(this.value)">${st.members.map(m=>`<option value="${m.id}" ${m.id===st.sel?.id?'selected':''}>${mLabel(m)}</option>`).join('')}</select>`:'';
 const ptTag=p=>{const k=ptState(p);return `<span class="st-tag st-${k}">${PT_STATUS[k]}</span>`};
 const noMember=()=>`<div class="card center muted">담당 회원이 없어요.<br>회원관리 탭에서 이름·이메일로 찾거나 직접 등록하고,<br>마이 탭의 트레이너 코드를 회원에게 알려주세요.</div>`;
-const migHint=()=>`<div class="card warn">DB 업데이트가 필요해요. Supabase SQL Editor에서 ${st.migMissing?.length?`아직 실행하지 않은 <b>${st.migMissing.map(n=>'migration_'+n).join(' · ')}</b>을`:'<b>supabase/</b> 폴더의 <b>migration_002 ~ 011</b>을'} 번호 순서대로 실행해 주세요. (인바디 · 간편 로그인 · 회원 코드 · 기록 수정 · 약관 동의 · 회원 탈퇴)</div>`;
+const migHint=()=>`<div class="card warn">DB 업데이트가 필요해요. Supabase SQL Editor에서 ${st.migMissing?.length?`아직 실행하지 않은 <b>${st.migMissing.map(n=>'migration_'+n).join(' · ')}</b>을`:'<b>supabase/</b> 폴더의 <b>migration_002 ~ 012</b>을'} 번호 순서대로 실행해 주세요. (인바디 · 간편 로그인 · 회원 코드 · 기록 수정 · 약관 동의 · 회원 탈퇴)</div>`;
 
 function openPT(memberId){resetHF();st.sel=st.members.find(m=>m.id===memberId)||st.sel;st.draft=newDraft();st.tab='record';reload();window.scrollTo(0,0)}
 /* 트레이너 홈 = 회원 현황 대시보드 (일정은 PT 탭). 운동 횟수 = 기록이 있는 날 수(PT 포함) */
 function trainerHomeView(){
   const t=today(),ws=weekStart(t),we=addDays(ws,6),ms=t.slice(0,7);
   const days={};(st.mlogs||[]).forEach(l=>{(days[l.user_id]??=new Set()).add(l.log_date)});
-  const rows=st.members.map(m=>{const ds=[...(days[m.id]||[])];return{m,wk:ds.filter(d=>d>=ws&&d<=we).length,mo:ds.filter(d=>d.slice(0,7)===ms).length,last:ds.sort().pop()||''}});
+  const rows=activeMembers().map(m=>{const ds=[...(days[m.id]||[])];return{m,wk:ds.filter(d=>d>=ws&&d<=we).length,mo:ds.filter(d=>d.slice(0,7)===ms).length,last:ds.sort().pop()||''}});
   const todayPT=st.trainerPT.filter(p=>p.pt_date===t&&p.status!=='canceled').length;
   const n15=rows.filter(r=>r.mo>=15).length,w4=rows.filter(r=>r.wk>=4).length,idle=rows.filter(r=>!r.last||daysSince(r.last)>=2).length;   /* 2일 이상 쉰 회원: 마지막 운동이 2일 전 이상(최근 30일 기록 없음 포함) */
   const F=st.dashF||'',pass={n15:r=>r.mo>=15,w4:r=>r.wk>=4,idle:r=>!r.last||daysSince(r.last)>=2},shown=F?rows.filter(pass[F]):rows;
   const row=r=>`<button class="mrow" onclick="openMember('${r.m.id}')" aria-label="${esc(r.m.name)} 운동 기록 보기"><div class="mn"><b>${esc(r.m.name)}</b><span class="small muted">${esc(r.m.member_code||'')}${r.last?` · 마지막 ${shortD(r.last)}${daysSince(r.last)>=2?` (${daysSince(r.last)}일 전)`:''}`:' · 기록 없음'}</span></div><div class="mc"><b>${r.wk}</b><span>이번 주</span></div><div class="mc"><b>${r.mo}</b><span>${+t.slice(5,7)}월</span></div><span class="mgo">›</span></button>`;
   return `<h2>회원 현황</h2><p class="sub">${fmtDate(t)} · <button class="inl" onclick="ptDay(today());go('pt')">오늘 PT ${todayPT}건 ›</button></p>
-  ${st.members.length?`<div class="card hl"><div class="stats">${[['n15',n15,+t.slice(5,7)+'월 15회 이상'],['w4',w4,'이번 주 4회 이상'],['idle',idle,'2일 이상 쉼']].map(([k,n,l])=>`<button class="statb ${F===k?'on':''}" aria-pressed="${F===k}" onclick="dashFilter('${k}')"><b>${n}</b><span>${l}</span></button>`).join('')}</div><div class="small muted" style="text-align:center;margin-top:8px">전체 ${rows.length}명 · 숫자를 누르면 해당 회원만 보여요</div></div>
+  ${activeMembers().length?`<div class="card hl"><div class="stats">${[['n15',n15,+t.slice(5,7)+'월 15회 이상'],['w4',w4,'이번 주 4회 이상'],['idle',idle,'2일 이상 쉼']].map(([k,n,l])=>`<button class="statb ${F===k?'on':''}" aria-pressed="${F===k}" onclick="dashFilter('${k}')"><b>${n}</b><span>${l}</span></button>`).join('')}</div><div class="small muted" style="text-align:center;margin-top:8px">전체 ${rows.length}명 · 숫자를 누르면 해당 회원만 보여요</div></div>
   <div class="mhead small muted"><span>회원</span><span>이번 주</span><span>${+t.slice(5,7)}월</span><span></span></div>
   <div class="mlist">${shown.map(row).join('')||'<div class="card center muted" style="margin-top:8px">해당하는 회원이 없어요</div>'}</div>
   <p class="small muted" style="margin-top:10px">운동 횟수는 기록이 있는 날 수예요 (PT 포함). 회원을 누르면 운동 기록으로 이동해요.</p>`:noMember()}`;
@@ -797,6 +801,7 @@ function saveLog(){return run(async()=>{
   if(st.saving)return;   /* 저장 중 두 번 눌러도 한 번만 저장 */
   const d=st.draft,tid=targetId();
   if(!tid)return toast('회원을 먼저 선택해주세요');
+  if(coaching()&&st.sel?.former&&!d.id)return toast('트레이너 연결이 해제된 회원에게는 새 수업 기록을 남길 수 없어요');
   const nameOf=it=>(it.custom?it.customName:it.exercise).trim();
   /* 비어 있는 블록(운동도 입력도 없음)은 건너뛴다. 전부 비었으면 첫 블록에서 안내 */
   const used=d.items.map((it,k)=>({it,k})).filter(({it})=>d.id||nameOf(it)||it.sets.some(x=>x.w!==''||x.r!=='')||it.feedback.trim()||it.note.trim());
@@ -849,7 +854,7 @@ function tgFbRow(b){const r=b.closest('tr').nextElementSibling;r.hidden=!r.hidde
 /* 수정 권한: 회원은 PT가 아닌 본인 기록, 트레이너는 담당 회원의 PT 기록·가져온 기록 (migration_007 logs_update) */
 const canEdit=l=>coaching()?(l.is_pt||l.imported):!l.is_pt;
 /* 회원은 트레이너가 남긴 수업(PT) 기록을 수정·삭제할 수 없다 */
-const canDelete=l=>coaching()||!l.is_pt||!st.me.trainer_id;   /* 트레이너 연결이 끊긴 회원은 남은 수업(PT) 기록도 직접 삭제할 수 있다 (수정은 불가) */
+const canDelete=l=>coaching()||!l.is_pt;   /* 수업(PT) 기록은 트레이너만 수정·삭제 */
 const editBtns=(l,sty='')=>(canEdit(l)||canDelete(l))?`<span class="row" style="gap:6px;display:inline-flex;${sty}">${canEdit(l)?`<button class="btn sm" onclick="editLog('${l.id}')">수정</button>`:''}${canDelete(l)?`<button class="btn sm danger" onclick="delLog('${l.id}')">삭제</button>`:''}</span>`:'';
 function editLog(id){const l=st.logs.find(x=>x.id===id);if(!l)return;
   st.routine=null;st.editFrom='history';
@@ -922,10 +927,10 @@ function membersView(){
   ${impCard()}
   ${st.members.length?`<div class="card"><h3>회원 선택</h3>${memberSelect()}
   ${s?`<div class="small muted">회원코드 ${esc(s.member_code||'-')} · ${s.is_managed?'앱 미사용 회원':esc(s.email||'이메일 없음')} · 운동 등급 ${esc(levelName(s.level))}</div>
-  <div class="grid2" style="margin-top:12px"><button class="btn ghost" style="margin-top:0" onclick="resetHF();st.histFrom='members';go('history')">${ico('history',18)} 운동 기록</button><button class="btn ghost" style="margin-top:0" onclick="st.ibFrom='members';go('inbody')">${ico('inbody',18)} 인바디</button></div>
+  ${s.former?`<div class="small muted" style="margin-top:10px">트레이너 연결이 해제된 회원이에요. 그동안의 수업(PT) 기록은 남아 있어 보고 수정·삭제할 수 있고, 새 수업·일정 등록과 인바디는 볼 수 없어요.</div><div style="margin-top:12px"><button class="btn ghost" style="margin-top:0" onclick="resetHF();st.histFrom='members';go('history')">${ico('history',18)} 수업 기록</button></div>`:`<div class="grid2" style="margin-top:12px"><button class="btn ghost" style="margin-top:0" onclick="resetHF();st.histFrom='members';go('history')">${ico('history',18)} 운동 기록</button><button class="btn ghost" style="margin-top:0" onclick="st.ibFrom='members';go('inbody')">${ico('inbody',18)} 인바디</button></div>
   <label class="lbl">회원 특징 · 트레이너만 보는 메모</label><textarea id="m-notes" class="input" placeholder="체형, 부상 이력, 성향 등">${esc(st.mnote?.notes)}</textarea>
   <label class="lbl">운동 방향 / 커리큘럼 · 트레이너만 보는 메모</label><textarea id="m-cur" class="input" placeholder="목표와 주차별 운동 방향">${esc(st.mnote?.curriculum)}</textarea>
-  <button class="btn primary" onclick="saveNotes()">저장하기</button>`:''}</div>`:noMember()}`;
+  <button class="btn primary" onclick="saveNotes()">저장하기</button>`}`:''}</div>`:noMember()}`;
 }
 /* ===== 구글 시트 기록 가져오기 (회원코드로 매핑) ===== */
 function parseCSV(text){
@@ -960,7 +965,7 @@ function parseSheet(text){
 }
 function impPlan(){
   const I=st.imp,def=($('#imp-code')?.value||I.code||'').trim().toUpperCase(),by={};
-  for(const r of I.recs){const code=r.code||def,m=st.members.find(x=>(x.member_code||'').toUpperCase()===code);const k=m?m.id:'x:'+code;(by[k]??={m,code,n:0,from:'9',to:'0'});by[k].n++;by[k].from=r.date<by[k].from?r.date:by[k].from;by[k].to=r.date>by[k].to?r.date:by[k].to}
+  for(const r of I.recs){const code=r.code||def,m=activeMembers().find(x=>(x.member_code||'').toUpperCase()===code);const k=m?m.id:'x:'+code;(by[k]??={m,code,n:0,from:'9',to:'0'});by[k].n++;by[k].from=r.date<by[k].from?r.date:by[k].from;by[k].to=r.date>by[k].to?r.date:by[k].to}
   return Object.values(by);
 }
 function pickSheet(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();
@@ -1074,15 +1079,15 @@ function ptNav(n){st.ptDate=addDays(st.ptDate||today(),n*(st.ptMode==='week'?7:1
 function ptToday(){st.ptDate=today();render()}
 function ptDay(d){st.ptDate=d;st.ptMode='day';render();window.scrollTo(0,0)}
 function ptOpenForm(time){
-  if(!st.members.length)return toast('먼저 회원을 등록해 주세요');
-  st.ptf={member:st.sel?.id||st.members[0].id,date:st.ptDate||today(),time:typeof time==='string'?time:'19:00',goal:''};render()}
+  const am=activeMembers();if(!am.length)return toast('먼저 회원을 등록해 주세요');
+  st.ptf={member:am.find(m=>m.id===st.sel?.id)?.id||am[0].id,date:st.ptDate||today(),time:typeof time==='string'?time:'19:00',goal:''};render()}
 function ptEdit(id){const p=st.trainerPT.find(x=>x.id===id);if(!p)return;st.ptSel=null;st.ptf={id,member:p.member_id,date:p.pt_date,time:(p.pt_time||'').slice(0,5),goal:p.goal||''};render()}
 function ptDelete(id){const p=st.trainerPT.find(x=>x.id===id);if(!p||!confirm(`${fmtDate(p.pt_date)} ${(p.pt_time||'').slice(0,5)} ${st.members.find(m=>m.id===p.member_id)?.name||''} PT 일정을 삭제할까요?`))return;
   run(async()=>{ok(await sb.from('pt_schedules').delete().eq('id',id));st.ptSel=null;await loadData();render();toast('PT 일정을 삭제했어요')})}
 function ptCloseForm(){st.ptf=null;render()}
 const ptSheet=()=>{const f=st.ptf;
   return `<div class="sheet-back" onclick="if(event.target===this)ptCloseForm()"><div class="sheet" role="dialog" aria-label="${f.id?'PT 일정 수정':'PT 일정 등록'}"><div class="row between"><h3 style="margin:0">${f.id?'PT 시간 수정':'PT 일정 등록'}</h3><button class="x" onclick="ptCloseForm()" aria-label="닫기">닫기</button></div>
-  <label class="lbl">회원</label><select class="input" ${f.id?'disabled':''} onchange="st.ptf.member=this.value">${st.members.map(m=>`<option value="${m.id}" ${m.id===f.member?'selected':''}>${mLabel(m)}</option>`).join('')}</select>
+  <label class="lbl">회원</label><select class="input" ${f.id?'disabled':''} onchange="st.ptf.member=this.value">${activeMembers().map(m=>`<option value="${m.id}" ${m.id===f.member?'selected':''}>${mLabel(m)}</option>`).join('')}</select>
   <div class="grid2"><div><label class="lbl">날짜</label><input type="date" class="input" value="${f.date}" onchange="st.ptf.date=this.value"></div><div><label class="lbl">시간</label><input type="time" class="input" value="${f.time}" onchange="st.ptf.time=this.value"></div></div>
   <label class="lbl">수업 목표</label><input class="input" value="${esc(f.goal)}" placeholder="예) 하체 자세 교정, 스쿼트 중량 올리기" oninput="st.ptf.goal=this.value">
   <button class="btn primary" onclick="addPT()">${f.id?'수정하기':'등록하기'}</button></div></div>`};
