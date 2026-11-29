@@ -213,6 +213,9 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('029 회원 PT 탭: 예정 PT만 보이고 지난(완료) PT 카드는 없음',cv.includes('다가오는 PT')&&!cv.includes('지난 PT'),cv.slice(0,200));
  p=await openT(b);await p.evaluate(()=>{__DB.profiles=__DB.profiles.filter(x=>x.id!=='m1');return loadData().then(()=>render())});
  check('030 담당 회원이 없는 트레이너에게는 migration_010 안내가 뜨지 않음',(await p.evaluate(()=>st.migMissing.includes('010')))===false);
+ p=await openT(b);await p.click('nav >> text=마이');await p.locator('text=인바디').first().click();await p.waitForTimeout(150);
+ check('031 트레이너 마이 > 인바디: 탭은 마이, 뒤로가기는 마이',(await p.evaluate(()=>subBack()))==='my'&&(await p.locator('nav button.on').innerText()).trim()==='마이');
+ await p.click('.backic');check('031 뒤로 → 마이 화면',(await p.locator('.namebtn').count())===1);
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(120);
