@@ -93,8 +93,8 @@ nav button svg{width:22px;height:22px}nav button.on{color:var(--chalk)}nav butto
 .legend{display:flex;gap:4px;align-items:center;justify-content:center;font-size:12px;color:var(--m);margin-top:12px}.legend em{margin-left:10px}
 .metric{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}.metric b{font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1.1}.metric .small{text-align:right}
 .st-tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:var(--r-sm);border:1px solid currentColor;white-space:nowrap}
-.st-scheduled{color:var(--plan)}.st-completed{color:var(--green)}.st-requested{color:var(--accent)}.st-canceled{color:var(--m)}
-.card.hl .st-scheduled{color:#A85A2A}.card.hl .st-completed{color:#4E6B3A}.card.hl .st-requested{color:#2C7A6B}
+.st-scheduled{color:var(--plan)}.st-live{color:var(--accent)}.st-completed{color:var(--green)}.st-modified{color:var(--warn)}
+.card.hl .st-scheduled{color:#A85A2A}.card.hl .st-completed{color:#4E6B3A}.card.hl .st-live{color:#2C7A6B}.card.hl .st-modified{color:#8A5A12}
 .routine{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--accent);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
 .routine b{color:var(--accent)}
 .sheet-back{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -201,14 +201,14 @@ select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
 
 /* ===== PT 시간표 ===== */
 .tlg{display:flex;gap:6px;align-items:center;justify-content:flex-end;font-size:12px;color:var(--m);margin:6px 0 8px}.tlg .sd{width:10px;height:10px;border-radius:2px;margin-left:8px}
-.sd.scheduled,.wbar.scheduled{background:var(--plan)}.sd.completed,.wbar.completed{background:var(--green)}.sd.requested,.wbar.requested{background:var(--accent)}
+.sd.scheduled,.wbar.scheduled{background:var(--plan)}.sd.completed,.wbar.completed{background:var(--green)}.sd.live,.wbar.live{background:var(--accent)}.sd.modified,.wbar.modified{background:var(--warn)}
 .tl{border-top:1px solid var(--line)}
 .tr{position:relative;display:flex;min-height:60px;border-bottom:1px solid var(--line)}
 .th{flex:0 0 54px;padding-top:10px;font-family:var(--mono);font-size:12px;color:var(--m)}
 .tc{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding:6px 0}
 .te{flex:1;min-height:48px;background:none;border:none;color:var(--m);text-align:right;font-size:20px;opacity:.4;cursor:pointer;padding:0 8px}
 .pb{width:100%;text-align:left;background:var(--card2);border:none;border-left:4px solid var(--plan);color:var(--t);padding:9px 10px;border-radius:2px;font:inherit;cursor:pointer}
-.pb.completed{border-left-color:var(--green)}.pb.requested{border-left-color:var(--accent)}
+.pb.completed{border-left-color:var(--green)}.pb.live{border-left-color:var(--accent)}.pb.modified{border-left-color:var(--warn)}
 .pb .l1{display:flex;align-items:center;gap:8px}.pb .l1 b{font-family:var(--mono);font-size:14px}.pb .pbn{flex:1;min-width:0;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pb .l2{margin-top:2px;font-size:12px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now{position:absolute;left:50px;right:0;height:2px;background:var(--accent);z-index:2;pointer-events:none}.now::before{content:"";position:absolute;left:-2px;top:-3px;width:8px;height:8px;background:var(--accent)}
@@ -281,7 +281,12 @@ const PLANS={
   중급:[{label:'밀기',parts:['가슴','어깨','삼두']},{label:'당기기',parts:['등','이두']},{label:'하체',parts:['하체']}],
   고급:[{label:'가슴',parts:['가슴']},{label:'등',parts:['등']},{label:'하체',parts:['하체']},{label:'어깨+팔',parts:['어깨','이두','삼두']}]
 };
-const PT_STATUS={requested:'신청',scheduled:'예정',completed:'완료',canceled:'취소'};
+/* PT 상태는 시간으로 자동 결정: 예정 → (시작 시각) 진행중 → (1시간 뒤) 완료. 일정을 고치면 시작 전까지 '수정' 표시 */
+const PT_STATUS={scheduled:'예정',live:'진행중',completed:'완료',modified:'수정'},PT_MIN=60;
+function ptState(p){const a=new Date(p.pt_date+'T'+(p.pt_time||'00:00').slice(0,5)),n=Date.now();
+  if(p.status==='completed'||n>=a.getTime()+PT_MIN*6e4)return 'completed';
+  if(n>=a.getTime())return 'live';
+  return p.modified?'modified':'scheduled'}
 const GOALS=['근력·체력','다이어트','체형 교정','재활·통증 관리','건강 유지'];
 const IB=[['weight','체중','kg','var(--chalk)'],['muscle','골격근량','kg','var(--green)'],['fat_mass','체지방량','kg','var(--accent)'],['fat_pct','체지방률','%','var(--m)']];
 /* 2px 라인 아이콘 · 자체 심볼 */
@@ -453,7 +458,6 @@ async function loadData(){
   if(coaching()&&st.members.length){const from=[weekStart(today()),today().slice(0,7)+'-01'].sort()[0];
     try{st.mlogs=await fetchAll(()=>sb.from('workout_logs').select('user_id,log_date').in('user_id',st.members.map(m=>m.id)).gte('log_date',from).order('log_date').order('id'))}catch(e){console.warn('mlogs',e)}}
   st.trainerPT.sort((a,b)=>(a.pt_date+(a.pt_time||'')).localeCompare(b.pt_date+(b.pt_time||'')));
-  if(coaching())st.reqs=ok(await sb.from('pt_schedules').select('*').eq('trainer_id',me.id).eq('status','requested').order('pt_date').order('pt_time'));
   if(coaching()&&tid)st.pts=ok(await sb.from('pt_schedules').select('*').eq('member_id',tid).order('pt_date').order('pt_time'));
   st.mnote=null;
   if(coaching()&&tid){   /* 트레이너 노트: member_notes(회원 비공개), migration_005 전에는 profiles 컬럼 */
@@ -467,6 +471,8 @@ async function loadData(){
   const tp=targetProfile();   /* 운동 등급은 기록으로 계산해 profiles.level에 맞춰 둔다 (트레이너 회원 목록·검색용) */
   if(tp&&tp.role==='member'){const lv=curLevel();if(tp.level!==lv){tp.level=lv;sb.from('profiles').update({level:lv}).eq('id',tp.id).then(r=>r.error&&console.warn('level sync',r.error))}}
 }
+/* PT 상태(진행중·완료)는 시간이 지나면 바뀌므로 PT·홈 화면은 1분마다 다시 그린다 (입력 중에는 건드리지 않음) */
+setInterval(()=>{if(st.me&&(st.tab==='pt'||st.tab==='home')&&!st.ptf&&!st.ptSel&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))render()},6e4);
 const reload=()=>run(async()=>{await loadData();render()});
 /* 화면 상태 보존: 앱을 나갔다 돌아오면(브라우저가 페이지를 다시 불러와도) 보던 탭·작성 중인 기록·필터·스크롤을 복원한다 */
 const UI_KEY='mm-ui',UI_TTL=864e5;
@@ -581,7 +587,7 @@ const navTab=()=>tabList().some(([k])=>k===st.tab)?st.tab:SUB_TABS()[st.tab];
 const navView=()=>`<nav>${tabList().map(([k,i,l])=>`<button class="${navTab()===k?'on':''}" onclick="go('${k}')" aria-label="${l}">${ico(k)}${l}</button>`).join('')}</nav>`;
 const mLabel=m=>`${esc(m.name)} · ${esc(m.member_code||levelName(m.level))}${m.is_managed?' · 앱 미사용':''}`;
 const memberSelect=()=>st.members.length?`<select class="input" style="margin-bottom:12px" onchange="selectMember(this.value)">${st.members.map(m=>`<option value="${m.id}" ${m.id===st.sel?.id?'selected':''}>${mLabel(m)}</option>`).join('')}</select>`:'';
-const ptTag=p=>`<span class="st-tag st-${p.status}">${PT_STATUS[p.status]||p.status}</span>`;
+const ptTag=p=>{const k=ptState(p);return `<span class="st-tag st-${k}">${PT_STATUS[k]}</span>`};
 const noMember=()=>`<div class="card center muted">담당 회원이 없어요.<br>회원관리 탭에서 이름·이메일로 찾거나 직접 등록하고,<br>마이 탭의 강사 코드를 회원에게 알려주세요.</div>`;
 const migHint=()=>`<div class="card warn">DB 업데이트가 필요해요. Supabase SQL Editor에서 <b>supabase/</b> 폴더의 아직 실행하지 않은 <b>migration_002 ~ 010</b>을 번호 순서대로 실행해 주세요. (인바디 · 간편 로그인 · 회원 코드 · 기록 수정 · 약관 동의 · 회원 탈퇴)</div>`;
 
@@ -595,14 +601,13 @@ function trainerHomeView(){
   const active=rows.filter(r=>r.wk>0).length;
   const row=r=>`<button class="mrow" onclick="openMember('${r.m.id}')" aria-label="${esc(r.m.name)} 운동 기록 보기"><div class="mn"><b>${esc(r.m.name)}</b><span class="small muted">${esc(r.m.member_code||'')}${r.last?` · 마지막 ${shortD(r.last)}`:' · 기록 없음'}</span></div><div class="mc"><b>${r.wk}</b><span>이번 주</span></div><div class="mc"><b>${r.mo}</b><span>${+t.slice(5,7)}월</span></div><span class="mgo">›</span></button>`;
   return `<h2>회원 현황</h2><p class="sub">${fmtDate(t)} · 오늘 PT ${todayPT}건</p>
-  ${st.reqs.length?`<button class="routine" style="width:100%;background:none;color:inherit;font-family:inherit;font-size:inherit;text-align:left;cursor:pointer" onclick="go('pt')"><div><b>PT 신청 ${st.reqs.length}건</b><div class="small muted">PT 탭에서 승인해 주세요</div></div><span class="small muted">PT ›</span></button>`:''}
   ${st.members.length?`<div class="card hl"><div class="grid2"><div><div class="small muted">이번 주 운동한 회원</div><b style="font-size:28px">${active}</b><span class="small muted"> / ${rows.length}명</span></div><div><div class="small muted">${+t.slice(5,7)}월 총 운동 횟수</div><b style="font-size:28px">${rows.reduce((a,r)=>a+r.mo,0)}</b><span class="small muted"> 회</span></div></div></div>
   <div class="mhead small muted"><span>회원</span><span>이번 주</span><span>${+t.slice(5,7)}월</span><span></span></div>
   <div class="mlist">${rows.map(row).join('')}</div>
   <p class="small muted" style="margin-top:10px">운동 횟수는 기록이 있는 날 수예요 (PT 포함). 회원을 누르면 운동 기록으로 이동해요.</p>`:noMember()}`;
 }
 function openMember(id){resetHF();st.sel=st.members.find(m=>m.id===id)||st.sel;st.histFrom='home';st.tab='history';reload();window.scrollTo(0,0)}
-function nextPT(){return st.pts.filter(p=>p.status==='scheduled'&&p.pt_date>=today())}
+function nextPT(){return st.pts.filter(p=>p.status!=='canceled'&&ptState(p)!=='completed')}
 /* 연속 운동일: 오늘(없으면 어제)부터 거꾸로 이어진 운동한 날 수 */
 function streak(){const ds=new Set(st.logs.map(l=>l.log_date));let d=ds.has(today())?today():addDays(today(),-1),n=0;while(ds.has(d)){n++;d=addDays(d,-1)}return n}
 function weekDays(){const f=weekStart(today());return new Set([...Array(7)].map((_,i)=>addDays(f,i)).filter(d=>st.logs.some(l=>l.log_date===d))).size}
@@ -627,7 +632,7 @@ function homeView(){
 function weekStrip(){
   const base=new Date(today()+'T00:00');base.setDate(base.getDate()-(base.getDay()+6)%7+st.week*7);
   const days=[...Array(7)].map((_,i)=>{const d=new Date(base);d.setDate(base.getDate()+i);return localDate(d)});
-  const dot=d=>{const done=st.logs.some(l=>l.log_date===d&&l.is_pt)||st.pts.some(p=>p.pt_date===d&&p.status==='completed'),plan=!done&&st.pts.some(p=>p.pt_date===d&&p.status==='scheduled');
+  const dot=d=>{const done=st.logs.some(l=>l.log_date===d&&l.is_pt)||st.pts.some(p=>p.pt_date===d&&ptState(p)==='completed'),plan=!done&&st.pts.some(p=>p.pt_date===d&&p.status!=='canceled'&&ptState(p)!=='completed');
     return (done?'<em class="dpd"></em>':'')+(plan?'<em class="dpp"></em>':'')+(st.inbody.some(x=>x.measured_on===d)?'<em class="db"></em>':'')};
   return `<div class="card week" data-swipe="week"><div class="row between"><div class="row" style="gap:6px;min-width:0"><b>${+days[3].slice(5,7)}월 ${st.week===0?'이번 주 ':''}운동 기록</b>${st.week===0?'':`<button class="chip" style="min-height:32px;padding:0 10px" onclick="st.week=0;render()">이번 주</button>`}</div><div class="row" style="gap:8px">${navBtn('wk(-1)','이전 주',-1)}${navBtn('wk(1)','다음 주',1)}</div></div>
   <div class="wk">${days.map((d,i)=>`<button class="${d===today()?'today':''} ${st.logs.some(l=>l.log_date===d)?'tr':''}" onclick="openDay('${d}')"><span>${'MTWTFSS'[i]}</span><b>${+d.slice(8)}</b><i>${dot(d)}</i></button>`).join('')}</div>
@@ -1009,18 +1014,18 @@ function ptView(){
   if(mode==='day'){
     const now=new Date(),showNow=d===today()&&now.getHours()>=H0&&now.getHours()<=H1;
     body=`<div class="tl">${[...Array(span)].map((_,i)=>{const h=H0+i,ps=list.filter(p=>hr(p)===h).sort((a,b)=>tm(a).localeCompare(tm(b)));
-      return `<div class="tr"><span class="th">${hh(h)}:00</span><div class="tc">${ps.length?ps.map(p=>`<button class="pb ${p.status}" onclick="ptShow('${p.id}')" aria-label="${tm(p)} ${esc(nameOf(p.member_id))} ${PT_STATUS[p.status]||''}"><div class="l1"><b>${tm(p)}</b><span class="pbn">${esc(nameOf(p.member_id))}</span>${ptTag(p)}</div>${p.goal?`<div class="l2">${esc(p.goal)}</div>`:''}</button>`).join(''):`<button class="te" onclick="ptOpenForm('${hh(h)}:00')" aria-label="${h}시에 PT 일정 등록">+</button>`}</div>${showNow&&now.getHours()===h?`<i class="now" style="top:${Math.round(now.getMinutes()/60*100)}%"></i>`:''}</div>`}).join('')}</div>`;
+      return `<div class="tr"><span class="th">${hh(h)}:00</span><div class="tc">${ps.length?ps.map(p=>`<button class="pb ${ptState(p)}" onclick="ptShow('${p.id}')" aria-label="${tm(p)} ${esc(nameOf(p.member_id))} ${PT_STATUS[ptState(p)]}"><div class="l1"><b>${tm(p)}</b><span class="pbn">${esc(nameOf(p.member_id))}</span>${ptTag(p)}</div>${p.goal?`<div class="l2">${esc(p.goal)}</div>`:''}</button>`).join(''):`<button class="te" onclick="ptOpenForm('${hh(h)}:00')" aria-label="${h}시에 PT 일정 등록">+</button>`}</div>${showNow&&now.getHours()===h?`<i class="now" style="top:${Math.round(now.getMinutes()/60*100)}%"></i>`:''}</div>`}).join('')}</div>`;
   }else{
     const days=[...Array(7)].map((_,i)=>addDays(from,i)),ticks=[...Array(span)].map((_,i)=>H0+i).filter(h=>h%3===0);
     body=`<div class="wkl"><div class="wax"><span class="wd"></span><div class="wa axis">${ticks.map(h=>`<span style="left:${(h-H0)/span*100}%">${hh(h)}</span>`).join('')}</div><span class="wc"></span></div>
-    ${days.map((x,i)=>{const ps=list.filter(p=>p.pt_date===x);return `<button class="wr ${x===today()?'today':''}" onclick="ptDay('${x}')" aria-label="${fmtDate(x)} ${ps.length}건"><span class="wd"><b>${'월화수목금토일'[i]}</b> ${+x.slice(8)}</span><div class="wa">${ticks.map(h=>`<i class="tick" style="left:${(h-H0)/span*100}%"></i>`).join('')}${ps.map(p=>{const same=ps.filter(q=>hr(q)===hr(p)),k=same.indexOf(p);return `<i class="wbar ${p.status}" style="left:${(hr(p)+mn(p)/60-H0)/span*100}%;width:${100/span}%;top:${k*100/same.length}%;height:${100/same.length}%">${esc(nameOf(p.member_id).slice(0,1))}</i>`}).join('')}</div><span class="wc">${ps.length?ps.length+'건':''}</span></button>`}).join('')}</div>`;
+    ${days.map((x,i)=>{const ps=list.filter(p=>p.pt_date===x);return `<button class="wr ${x===today()?'today':''}" onclick="ptDay('${x}')" aria-label="${fmtDate(x)} ${ps.length}건"><span class="wd"><b>${'월화수목금토일'[i]}</b> ${+x.slice(8)}</span><div class="wa">${ticks.map(h=>`<i class="tick" style="left:${(h-H0)/span*100}%"></i>`).join('')}${ps.map(p=>{const same=ps.filter(q=>hr(q)===hr(p)),k=same.indexOf(p);return `<i class="wbar ${ptState(p)}" style="left:${(hr(p)+mn(p)/60-H0)/span*100}%;width:${100/span}%;top:${k*100/same.length}%;height:${100/same.length}%">${esc(nameOf(p.member_id).slice(0,1))}</i>`}).join('')}</div><span class="wc">${ps.length?ps.length+'건':''}</span></button>`}).join('')}</div>`;
   }
   return `<h2>PT 일정</h2>
   <button class="btn primary" style="margin-top:0" onclick="ptOpenForm()">+ PT 일정 등록</button>
   <div class="seg"><button class="${mode==='day'?'on':''}" onclick="ptSetMode('day')">일</button><button class="${mode==='week'?'on':''}" onclick="ptSetMode('week')">주</button></div>
   <div data-swipe="pt"><div class="row between" style="margin:12px 0 4px">${navBtn('ptNav(-1)',mode==='day'?'이전 날':'이전 주',-1)}<div style="text-align:center"><b>${title}</b><div class="small muted">${list.length}건${canceled?` · 취소 ${canceled}건`:''}</div></div>${navBtn('ptNav(1)',mode==='day'?'다음 날':'다음 주',1)}</div>
   ${d!==today()&&mode==='day'||mode==='week'&&from!==weekStart(today())?`<button class="chip" style="margin:8px 0" onclick="ptToday()">오늘로</button>`:''}
-  <div class="tlg"><i class="sd scheduled"></i>예정<i class="sd completed"></i>완료<i class="sd requested"></i>신청</div>
+  <div class="tlg"><i class="sd scheduled"></i>예정<i class="sd live"></i>진행중<i class="sd completed"></i>완료<i class="sd modified"></i>수정</div>
   ${body}</div>${st.ptf?ptSheet():''}${st.ptSel?ptDetail():''}`;
 }
 /* PT 하나를 누르면 열리는 상세 시트: 수업 기록하기 · 상태 변경 · 신청 승인/거절 */
@@ -1033,9 +1038,7 @@ function ptDetail(){
     <div class="row between"><h3 style="margin:0">${fmtDate(p.pt_date)} ${esc((p.pt_time||'').slice(0,5))}</h3><button class="x" onclick="ptHide()" aria-label="닫기">닫기</button></div>
     <div class="row" style="margin-top:14px;gap:10px"><b style="font-size:22px">${esc(m?.name||'회원')}</b><span class="small muted">${esc(m?.member_code||'')}</span>${ptTag(p)}</div>
     <div class="small muted" style="margin-top:8px">${esc(p.goal)||'수업 목표 미입력'}</div>
-    <div class="row" style="margin-top:16px;flex-wrap:wrap"><button class="btn sm primary" onclick="ptHide();openPT('${p.member_id}')">수업 기록하기</button>
-    <select class="input" style="width:auto;min-height:40px;padding:6px 10px" aria-label="상태" onchange="setPT('${p.id}',this.value)">${Object.entries(PT_STATUS).map(([k,v])=>`<option value="${k}" ${p.status===k?'selected':''}>${v}</option>`).join('')}</select></div>
-    ${p.status==='requested'?`<div class="row" style="margin-top:12px"><button class="btn sm primary" onclick="setPT('${p.id}','scheduled')">승인</button><button class="btn sm" onclick="setPT('${p.id}','canceled')">거절</button></div>`:''}
+    <div class="row" style="margin-top:16px;flex-wrap:wrap"><button class="btn sm primary" onclick="ptHide();openPT('${p.member_id}')">수업 기록하기</button><button class="btn sm" onclick="ptEdit('${p.id}')">시간 수정</button><button class="btn sm danger" onclick="ptDelete('${p.id}')">삭제</button></div>
   </div></div>`;
 }
 function ptSetMode(m){st.ptMode=m;render()}
@@ -1045,22 +1048,29 @@ function ptDay(d){st.ptDate=d;st.ptMode='day';render();window.scrollTo(0,0)}
 function ptOpenForm(time){
   if(!st.members.length)return toast('먼저 회원을 등록해 주세요');
   st.ptf={member:st.sel?.id||st.members[0].id,date:st.ptDate||today(),time:typeof time==='string'?time:'19:00',goal:''};render()}
+function ptEdit(id){const p=st.trainerPT.find(x=>x.id===id);if(!p)return;st.ptSel=null;st.ptf={id,member:p.member_id,date:p.pt_date,time:(p.pt_time||'').slice(0,5),goal:p.goal||''};render()}
+function ptDelete(id){const p=st.trainerPT.find(x=>x.id===id);if(!p||!confirm(`${fmtDate(p.pt_date)} ${(p.pt_time||'').slice(0,5)} ${st.members.find(m=>m.id===p.member_id)?.name||''} PT 일정을 삭제할까요?`))return;
+  run(async()=>{ok(await sb.from('pt_schedules').delete().eq('id',id));st.ptSel=null;await loadData();render();toast('PT 일정을 삭제했어요')})}
 function ptCloseForm(){st.ptf=null;render()}
 const ptSheet=()=>{const f=st.ptf;
-  return `<div class="sheet-back" onclick="if(event.target===this)ptCloseForm()"><div class="sheet" role="dialog" aria-label="PT 일정 등록"><div class="row between"><h3 style="margin:0">PT 일정 등록</h3><button class="x" onclick="ptCloseForm()" aria-label="닫기">닫기</button></div>
-  <label class="lbl">회원</label><select class="input" onchange="st.ptf.member=this.value">${st.members.map(m=>`<option value="${m.id}" ${m.id===f.member?'selected':''}>${mLabel(m)}</option>`).join('')}</select>
+  return `<div class="sheet-back" onclick="if(event.target===this)ptCloseForm()"><div class="sheet" role="dialog" aria-label="${f.id?'PT 일정 수정':'PT 일정 등록'}"><div class="row between"><h3 style="margin:0">${f.id?'PT 시간 수정':'PT 일정 등록'}</h3><button class="x" onclick="ptCloseForm()" aria-label="닫기">닫기</button></div>
+  <label class="lbl">회원</label><select class="input" ${f.id?'disabled':''} onchange="st.ptf.member=this.value">${st.members.map(m=>`<option value="${m.id}" ${m.id===f.member?'selected':''}>${mLabel(m)}</option>`).join('')}</select>
   <div class="grid2"><div><label class="lbl">날짜</label><input type="date" class="input" value="${f.date}" onchange="st.ptf.date=this.value"></div><div><label class="lbl">시간</label><input type="time" class="input" value="${f.time}" onchange="st.ptf.time=this.value"></div></div>
   <label class="lbl">수업 목표</label><input class="input" value="${esc(f.goal)}" placeholder="예) 하체 자세 교정, 스쿼트 중량 올리기" oninput="st.ptf.goal=this.value">
-  <button class="btn primary" onclick="addPT()">등록하기</button></div></div>`};
+  <button class="btn primary" onclick="addPT()">${f.id?'수정하기':'등록하기'}</button></div></div>`};
 function addPT(){return run(async()=>{
   const f=st.ptf;if(!f)return;
   if(!f.date||!f.time)return toast('날짜와 시간을 입력해주세요');
-  const clash=st.trainerPT.find(p=>p.pt_date===f.date&&(p.pt_time||'').slice(0,5)===f.time&&(p.status==='scheduled'||p.status==='completed'));
+  const clash=st.trainerPT.find(p=>p.id!==f.id&&p.pt_date===f.date&&(p.pt_time||'').slice(0,5)===f.time&&p.status!=='canceled');
   if(clash&&!confirm(`같은 시간에 ${st.members.find(m=>m.id===clash.member_id)?.name||'다른 회원'} PT가 이미 있어요. 그래도 등록할까요?`))return;
-  ok(await sb.from('pt_schedules').insert({member_id:f.member,trainer_id:st.me.id,pt_date:f.date,pt_time:f.time,goal:f.goal.trim(),status:'scheduled'}));
-  st.ptDate=f.date;st.ptf=null;await loadData();render();toast('PT 일정을 등록했어요');
+  if(f.id){const o=st.trainerPT.find(x=>x.id===f.id),moved=o&&(o.pt_date!==f.date||(o.pt_time||'').slice(0,5)!==f.time),row={pt_date:f.date,pt_time:f.time,goal:f.goal.trim()};
+    if(moved)row.modified=true;
+    let r=await sb.from('pt_schedules').update(row).eq('id',f.id);
+    if(r.error&&moved&&/modified/.test(r.error.message)){delete row.modified;r=await sb.from('pt_schedules').update(row).eq('id',f.id)}   /* migration_011 전에는 수정 표시 없이 저장 */
+    ok(r);
+  }else ok(await sb.from('pt_schedules').insert({member_id:f.member,trainer_id:st.me.id,pt_date:f.date,pt_time:f.time,goal:f.goal.trim(),status:'scheduled'}));
+  const was=!!f.id;st.ptDate=f.date;st.ptf=null;await loadData();render();toast(was?'PT 시간을 수정했어요':'PT 일정을 등록했어요');
 })}
-function setPT(id,status){return run(async()=>{ok(await sb.from('pt_schedules').update({status}).eq('id',id));await loadData();render()})}
 
 /* ===== 인바디 ===== */
 function spark(vals,color){
@@ -1103,7 +1113,7 @@ function delInbody(id){const r=st.inbody.find(x=>x.id===id);if(!confirm(`${r?fmt
 
 /* ===== PT (회원) ===== */
 function classView(){
-  const t=st.myTrainer,ups=nextPT(),req=st.pts.filter(p=>p.status==='requested');
+  const t=st.myTrainer,ups=nextPT();
   const ptLogs=st.logs.filter(l=>l.is_pt),have=new Set(ptLogs.map(l=>l.part)),cp=have.has(st.classPart)?st.classPart:'';
   const parts=[...PARTS,...have].filter((x,i,a)=>have.has(x)&&a.indexOf(x)===i);
   const by={};ptLogs.filter(l=>!cp||l.part===cp).forEach(l=>(by[l.log_date]??=[]).push(l));
@@ -1112,25 +1122,15 @@ function classView(){
   const tm=p=>`${fmtDate(p.pt_date)} ${esc((p.pt_time||'').slice(0,5))}`;
   return `<h2>PT</h2>
   <div class="card hl"><div class="row between"><div><div class="small muted">1:1 PT</div><b style="font-size:18px">${t?esc(t.name)+' 트레이너':'연결된 강사가 없어요'}</b>${t?.center_name?`<div class="small muted">${esc(t.center_name)}</div>`:''}</div>${t?'':`<button class="btn sm primary" onclick="go('my')">강사 연결</button>`}</div>
-  <div class="stats" style="margin-top:14px"><div><b>${new Set(ptLogs.map(l=>l.log_date)).size}</b><span>누적 PT</span></div><div><b>${ups.length}</b><span>예정</span></div><div><b>${req.length}</b><span>신청 중</span></div></div></div>
-  ${t?`<div class="card"><h3>PT 신청</h3><div class="row"><input id="r-date" type="date" class="input" value="${today()}"><input id="r-time" type="time" class="input" value="19:00"></div>
-  <label class="lbl">요청사항</label><input id="r-goal" class="input" placeholder="예) 하체 위주로 하고 싶어요"><button class="btn primary" onclick="requestPT()">신청하기</button></div>`:''}
+  <div class="stats" style="margin-top:14px"><div><b>${new Set(ptLogs.map(l=>l.log_date)).size}</b><span>누적 PT</span></div><div><b>${ups.length}</b><span>예정</span></div></div></div>
   ${ups.length?`<div class="card"><h3>다가오는 PT</h3>${ups.map(p=>`<div class="item"><div><b>${tm(p)}</b>${p.goal?`<div class="small muted">${esc(p.goal)}</div>`:''}</div>${ptTag(p)}</div>`).join('')}</div>`:''}
-  ${(()=>{const done=st.pts.filter(p=>p.status==='completed').slice(-5).reverse();return done.length?`<div class="card"><h3>지난 PT</h3>${done.map(p=>`<div class="item"><div><b>${tm(p)}</b>${p.goal?`<div class="small muted">${esc(p.goal)}</div>`:''}</div>${ptTag(p)}</div>`).join('')}</div>`:''})()}
-  ${req.length?`<div class="card"><h3>신청 내역</h3>${req.map(p=>`<div class="item"><div><b>${tm(p)}</b><div class="small muted">${esc(p.goal)}</div></div><button class="btn sm" onclick="cancelReq('${p.id}')">신청 취소</button></div>`).join('')}</div>`:''}
+  ${(()=>{const done=st.pts.filter(p=>p.status!=='canceled'&&ptState(p)==='completed').slice(-5).reverse();return done.length?`<div class="card"><h3>지난 PT</h3>${done.map(p=>`<div class="item"><div><b>${tm(p)}</b>${p.goal?`<div class="small muted">${esc(p.goal)}</div>`:''}</div>${ptTag(p)}</div>`).join('')}</div>`:''})()}
   <h3 class="sec">PT 기록 · 트레이너 피드백</h3>
   ${parts.length>1?`<div class="chips" style="margin-bottom:6px"><button class="chip ${cp?'':'on'}" onclick="classPartSet('')">전체</button>${parts.map(x=>`<button class="chip ${cp===x?'on':''}" onclick="classPartSet('${x}')">${partLabel(x)}</button>`).join('')}</div>`:''}
   ${dates.length?dates.map(d=>`<div class="date">${fmtDate(d)}${goalOf(d)?` · ${esc(goalOf(d))}`:''}</div>${by[d].map(l=>logCard(l,true)).join('')}`).join(''):`<div class="card center muted">${cp?partLabel(cp)+' 수업 기록이 없어요':'아직 PT 수업 기록이 없어요'}</div>`}
   ${all.length>dates.length?`<button class="btn" onclick="st.classLimit+=10;render()">더 보기 (${all.length-dates.length}회 남음)</button>`:''}`;
 }
 function classPartSet(p){st.classPart=p;st.classLimit=10;render()}
-function requestPT(){return run(async()=>{
-  const date=$('#r-date').value,time=$('#r-time').value,goal=$('#r-goal').value.trim();
-  if(!date||!time)return toast('날짜와 시간을 입력해주세요');
-  ok(await sb.from('pt_schedules').insert({member_id:st.me.id,trainer_id:st.me.trainer_id,pt_date:date,pt_time:time,goal,status:'requested'}));
-  await loadData();render();toast('PT를 신청했어요. 트레이너가 승인하면 예정 PT에 표시돼요');
-})}
-function cancelReq(id){if(!confirm('PT 신청을 취소할까요?'))return;run(async()=>{ok(await sb.from('pt_schedules').update({status:'canceled'}).eq('id',id));await loadData();render()})}
 
 /* ===== 마이페이지 ===== */
 function ensureCode(){if(st.myCode!==null||st.codeBusy)return;st.codeBusy=true;
