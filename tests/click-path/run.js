@@ -63,7 +63,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  const order=await p.evaluate(()=>{const q=document.querySelector('#ex-q-0').getBoundingClientRect().y,c=document.querySelector('#ex-part-0').getBoundingClientRect().y;return{searchAboveParts:q<c,chips:document.querySelectorAll('#ex-part-0 .chip').length,selects:document.querySelectorAll('#blk-0 select').length,on:document.querySelectorAll('#ex-part-0 .chip.on').length}});
  it=await it0(p);check('007 처음에는 운동·부위가 선택돼 있지 않고 검색이 부위 버튼 위에 있음',it.exercise===''&&it.part===''&&order.searchAboveParts&&order.on===0,JSON.stringify(order));
  check('007 부위는 버튼이고 드롭다운이 아님',order.chips>=11&&order.selects===0,JSON.stringify(order));
- check('007 운동을 안 쳤을 때 자주 한 운동이 바로가기로 나옴',(await p.locator('#ex-res-0').innerText()).includes('벤치프레스'));
+ check('007 검색어·부위가 없으면 운동 목록이 미리 나오지 않음',(await p.locator('#ex-res-0 .exr').count())===0);
  check('007 블록 머리 문구는 "운동 선택"',(await p.locator('#blk-0 .bt').innerText()).trim()==='운동 선택');
  // 008 부위를 고르면 그 부위 안에서만, 안 고르면 전체에서 검색, 같은 부위를 다시 누르면 전체
  p=await open(b);await seed(p);await p.click('nav >> text=기록');await p.fill('#ex-q-0','프레스');
@@ -73,9 +73,10 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('008 부위를 고르면 그 부위 운동만 검색',chestN.includes('벤치프레스')&&!chestN.includes('숄더 프레스')&&shN.join()==='숄더 프레스',JSON.stringify([chestN,shN]));
  check('008 선택한 부위를 다시 누르면 전체 부위로 돌아감',againN.includes('벤치프레스')&&againN.includes('숄더 프레스'),JSON.stringify(againN));
  await p.fill('#ex-q-0','');await p.waitForTimeout(60);await part(p,0,'하체');
- check('008 검색어 없이 부위만 고르면 그 부위 운동 목록이 나옴(이름을 모르는 초보용)',(await names()).join()==='스쿼트',JSON.stringify(await names()));
- await p.locator('#ex-res-0 .exr').first().click();await p.waitForTimeout(80);it=await it0(p);
- check('008 목록에서 고르면 부위와 운동이 정해짐(자동 선택은 없음)',it.part==='하체'&&it.exercise==='스쿼트'&&it.choosing===false);
+ const opts=(await p.locator('#ex-sel-0 option').allInnerTexts()).slice(1);
+ check('008 부위만 고르면 운동 드롭다운에 그 부위 운동이 나옴(이름을 모르는 초보용)',opts.join()==='스쿼트'&&(await p.locator('#ex-res-0 .exr').count())===0,JSON.stringify(opts));
+ await p.selectOption('#ex-sel-0',{index:1});await p.waitForTimeout(80);it=await it0(p);
+ check('008 드롭다운에서 고르면 부위와 운동이 정해짐(자동 선택은 없음)',it.part==='하체'&&it.exercise==='스쿼트'&&it.choosing===false);
  // 009 입력칸은 비어 있고 힌트는 흐린 kg / 0
  p=await open(b);await p.click('nav >> text=기록');await pick(p,0,'벤치프레스','벤치');
  const vals=await p.evaluate(()=>[...document.querySelectorAll('.stp input')].map(i=>[i.value,i.placeholder]));
@@ -198,7 +199,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(120);
- check('021 일 시간표: 시간 눈금 + PT 막대 2개',(await p.locator('.tl .tr').count())>=17&&(await p.locator('.pb').count())===2);
+ check('021 일 시간표: 시간 눈금 + PT 막대 2개',(await p.locator('.tl .ttr').count())>=17&&(await p.locator('.pb').count())===2);
  await p.locator('.te').first().click();await p.waitForTimeout(80);
  check('021 빈 시간을 누르면 그 시간으로 등록 시트',(await p.evaluate(()=>st.ptf&&st.ptf.time))==='06:00');
  await p.evaluate(()=>{st.ptf=null;render()});await p.locator('.pb').first().click();await p.waitForTimeout(80);
