@@ -174,10 +174,10 @@ select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
 .bh{display:flex;align-items:center;gap:10px;min-height:48px}.bn{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.08em}
 .bt{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px}.bt b{font-size:22px;font-weight:900;letter-spacing:-.03em;overflow-wrap:anywhere}
 .addex{margin-top:22px}.addhint{text-align:center;margin-top:8px}
-.rh{padding:10px 2px}.exr.more{justify-content:center}.lvrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.lvname{display:flex;align-items:center;gap:8px}.lvname b{font-size:20px;font-weight:900;letter-spacing:-.02em}
+.rh{padding:10px 2px}.exr.more{justify-content:center}.lvrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.lvname{display:flex;align-items:center;gap:8px}.lvname b{font-size:17px;font-weight:900;letter-spacing:-.02em}
 .lvlink{background:none;border:none;border-bottom:2px solid var(--t);color:var(--t);font:inherit;font-weight:700;font-size:14px;padding:0 0 2px;min-height:32px;cursor:pointer}
-.lvstat{margin-top:6px}
+.lvstat{margin-top:2px}
 .lvhead{text-align:center;font-size:20px;line-height:1.45;margin:6px 0 20px}.lvhead b{font-weight:900}
 .lvc{margin-bottom:12px;padding:18px 16px;border:1px solid var(--line);border-radius:2px;text-align:center}
 .lvc.on{border:2px solid var(--accent);background:rgba(79,179,160,.08)}
@@ -198,6 +198,28 @@ select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
 .err{outline:2px solid var(--bad);outline-offset:2px}
 .exr b{min-width:0;overflow-wrap:anywhere}
 .lbl small{font-weight:400}
+
+/* ===== PT 시간표 ===== */
+.tlg{display:flex;gap:6px;align-items:center;justify-content:flex-end;font-size:12px;color:var(--m);margin:6px 0 8px}.tlg .sd{width:10px;height:10px;border-radius:2px;margin-left:8px}
+.sd.scheduled,.wbar.scheduled{background:var(--plan)}.sd.completed,.wbar.completed{background:var(--green)}.sd.requested,.wbar.requested{background:var(--accent)}
+.tl{border-top:1px solid var(--line)}
+.tr{position:relative;display:flex;min-height:60px;border-bottom:1px solid var(--line)}
+.th{flex:0 0 54px;padding-top:10px;font-family:var(--mono);font-size:12px;color:var(--m)}
+.tc{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding:6px 0}
+.te{flex:1;min-height:48px;background:none;border:none;color:var(--m);text-align:right;font-size:20px;opacity:.4;cursor:pointer;padding:0 8px}
+.pb{width:100%;text-align:left;background:var(--card2);border:none;border-left:4px solid var(--plan);color:var(--t);padding:9px 10px;border-radius:2px;font:inherit;cursor:pointer}
+.pb.completed{border-left-color:var(--green)}.pb.requested{border-left-color:var(--accent)}
+.pb .l1{display:flex;align-items:center;gap:8px}.pb .l1 b{font-family:var(--mono);font-size:14px}.pb .pbn{flex:1;min-width:0;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb .l2{margin-top:2px;font-size:12px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now{position:absolute;left:50px;right:0;height:2px;background:var(--accent);z-index:2;pointer-events:none}.now::before{content:"";position:absolute;left:-2px;top:-3px;width:8px;height:8px;background:var(--accent)}
+.wkl{border-top:1px solid var(--line)}
+.wr,.wax{display:flex;align-items:center;gap:8px;width:100%}
+.wr{min-height:54px;background:none;border:none;border-bottom:1px solid var(--line);color:inherit;font:inherit;padding:0;cursor:pointer;text-align:left}
+.wd{flex:0 0 52px;white-space:nowrap;font-family:var(--mono);font-size:12px;color:var(--m)}.wd b{font-size:14px;color:var(--t)}.wr.today .wd b{color:var(--accent)}
+.wa{position:relative;flex:1;height:38px}.wa .tick{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.wbar{position:absolute;min-width:16px;border-radius:2px;color:#171717;font-style:normal;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.wc{flex:0 0 34px;text-align:right;font-size:12px;color:var(--m)}
+.wax{height:22px}.wa.axis{height:22px}.wa.axis span{position:absolute;top:4px;transform:translateX(-50%);font-family:var(--mono);font-size:10px;color:var(--m)}
 </style>
 </head>
 <body>
@@ -459,7 +481,7 @@ async function restoreUi(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveUi()});
 window.addEventListener('pagehide',saveUi);
 let uiT;document.addEventListener('input',()=>{clearTimeout(uiT);uiT=setTimeout(saveUi,400)});
-function go(t){if(st.draft?.id&&t!=='record'){st.draft=newDraft();st.editFrom=null}st.tab=t;render();window.scrollTo(0,0)}
+function go(t){if(st.draft?.id&&t!=='record'){st.draft=newDraft();st.editFrom=null}st.ptSel=null;st.tab=t;render();window.scrollTo(0,0)}
 function toggleMode(){resetHF();st.mode=coaching()?'personal':'trainer';st.tab='home';st.draft=newDraft();reload()}
 function selectMember(id){resetHF();st.sel=st.members.find(m=>m.id===id)||null;st.draft=newDraft();reload()}
 
@@ -593,7 +615,7 @@ function weekStrip(){
   const days=[...Array(7)].map((_,i)=>{const d=new Date(base);d.setDate(base.getDate()+i);return localDate(d)});
   const dot=d=>{const done=st.logs.some(l=>l.log_date===d&&l.is_pt)||st.pts.some(p=>p.pt_date===d&&p.status==='completed'),plan=!done&&st.pts.some(p=>p.pt_date===d&&p.status==='scheduled');
     return (done?'<em class="dpd"></em>':'')+(plan?'<em class="dpp"></em>':'')+(st.inbody.some(x=>x.measured_on===d)?'<em class="db"></em>':'')};
-  return `<div class="card week" data-swipe="week"><div class="row between"><b>${+days[3].slice(5,7)}월 ${st.week===0?'· 이번 주':`<button class="chip" style="min-height:32px;padding:0 10px;margin-left:6px" onclick="st.week=0;render()">이번 주</button>`}</b><div class="row" style="gap:8px">${navBtn('wk(-1)','이전 주',-1)}${navBtn('wk(1)','다음 주',1)}</div></div>
+  return `<div class="card week" data-swipe="week"><div class="row between"><div class="row" style="gap:6px;min-width:0"><b>${+days[3].slice(5,7)}월 ${st.week===0?'이번 주 ':''}운동 기록</b>${st.week===0?'':`<button class="chip" style="min-height:32px;padding:0 10px" onclick="st.week=0;render()">이번 주</button>`}</div><div class="row" style="gap:8px">${navBtn('wk(-1)','이전 주',-1)}${navBtn('wk(1)','다음 주',1)}</div></div>
   <div class="wk">${days.map((d,i)=>`<button class="${d===today()?'today':''} ${st.logs.some(l=>l.log_date===d)?'tr':''}" onclick="openDay('${d}')"><span>${'MTWTFSS'[i]}</span><b>${+d.slice(8)}</b><i>${dot(d)}</i></button>`).join('')}</div>
   <div class="legend"><em class="dfill"></em>운동한 날<em class="dpd"></em>PT 완료<em class="dpp"></em>PT 예정<em class="db"></em>인바디</div></div>`;
 }
@@ -962,36 +984,56 @@ function saveNotes(){return run(async()=>{
 const addDays=(d,n)=>{const x=new Date(d+'T00:00');x.setDate(x.getDate()+n);return localDate(x)};
 const weekStart=d=>{const x=new Date(d+'T00:00');x.setDate(x.getDate()-(x.getDay()+6)%7);return localDate(x)};
 const shortD=d=>`${+d.slice(5,7)}월 ${+d.slice(8)}일`;
+/* PT 일정 = 시간표. 일 보기: 시간 눈금(세로) + PT 막대, 빈 시간을 누르면 그 시간으로 등록. 주 보기: 요일 7줄 × 시간 눈금(가로), 줄을 누르면 그 날 */
 function ptView(){
   const mode=st.ptMode,d=st.ptDate||today(),from=mode==='day'?d:weekStart(d),to=mode==='day'?d:addDays(from,6);
-  const nameOf=id=>st.members.find(m=>m.id===id)?.name||'회원',codeOf=id=>st.members.find(m=>m.id===id)?.member_code||'';
-  const list=st.trainerPT.filter(p=>p.pt_date>=from&&p.pt_date<=to&&p.status!=='canceled'),canceled=st.trainerPT.filter(p=>p.pt_date>=from&&p.pt_date<=to&&p.status==='canceled');
+  const nameOf=id=>st.members.find(m=>m.id===id)?.name||'회원';
+  const inR=st.trainerPT.filter(p=>p.pt_date>=from&&p.pt_date<=to);
+  const list=inR.filter(p=>p.status!=='canceled'),canceled=inR.length-list.length;
   const title=mode==='day'?`${fmtDate(d)}${d===today()?' · 오늘':''}`:`${shortD(from)} ~ ${shortD(to)}${from===weekStart(today())?' · 이번 주':''}`;
-  const dayCard=p=>`<div class="card"><div class="row between"><div><b style="font-size:18px">${esc((p.pt_time||'').slice(0,5))}</b> <b>${esc(nameOf(p.member_id))}</b> <span class="small muted">${esc(codeOf(p.member_id))}</span></div>${ptTag(p)}</div>
-    <div class="small muted" style="margin-top:6px">${esc(p.goal)||'목표 미입력'}</div>
-    <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm primary" onclick="openPT('${p.member_id}')">수업 기록하기</button>
-    <select class="input" style="width:auto;min-height:40px;padding:6px 10px" aria-label="상태" onchange="setPT('${p.id}',this.value)">${Object.entries(PT_STATUS).map(([k,v])=>`<option value="${k}" ${p.status===k?'selected':''}>${v}</option>`).join('')}</select></div>
-    ${p.status==='requested'?`<div class="row" style="margin-top:10px"><button class="btn sm primary" onclick="setPT('${p.id}','scheduled')">승인</button><button class="btn sm" onclick="setPT('${p.id}','canceled')">거절</button></div>`:''}</div>`;
+  const tm=p=>(p.pt_time||'00:00').slice(0,5),hr=p=>+tm(p).slice(0,2),mn=p=>+tm(p).slice(3,5);
+  const hs=list.map(hr),H0=Math.min(6,...hs),H1=Math.max(22,...hs),span=H1+1-H0;
+  const hh=h=>String(h).padStart(2,'0');
   let body;
-  if(mode==='day')body=list.length?list.map(dayCard).join(''):`<div class="card center muted">이 날은 PT 일정이 없어요.</div>`;
-  else{const days=[...Array(7)].map((_,i)=>addDays(from,i));
-    body=days.map(x=>{const ps=list.filter(p=>p.pt_date===x);return `<div class="date" style="display:flex;justify-content:space-between"><span>${fmtDate(x)}${x===today()?' · 오늘':''}</span><span>${ps.length?ps.length+'건':''}</span></div>
-      ${ps.length?`<div class="card" style="padding:4px 16px">${ps.map(p=>`<button class="item" style="width:100%;background:none;border:none;border-top:1px solid var(--line);color:inherit;font-family:inherit;font-size:inherit;text-align:left;cursor:pointer" onclick="ptDay('${x}')"><div><b>${esc((p.pt_time||'').slice(0,5))}</b> ${esc(nameOf(p.member_id))}<div class="small muted">${esc(p.goal)}</div></div>${ptTag(p)}</button>`).join('')}</div>`:''}`}).join('')}
+  if(mode==='day'){
+    const now=new Date(),showNow=d===today()&&now.getHours()>=H0&&now.getHours()<=H1;
+    body=`<div class="tl">${[...Array(span)].map((_,i)=>{const h=H0+i,ps=list.filter(p=>hr(p)===h).sort((a,b)=>tm(a).localeCompare(tm(b)));
+      return `<div class="tr"><span class="th">${hh(h)}:00</span><div class="tc">${ps.length?ps.map(p=>`<button class="pb ${p.status}" onclick="ptShow('${p.id}')" aria-label="${tm(p)} ${esc(nameOf(p.member_id))} ${PT_STATUS[p.status]||''}"><div class="l1"><b>${tm(p)}</b><span class="pbn">${esc(nameOf(p.member_id))}</span>${ptTag(p)}</div>${p.goal?`<div class="l2">${esc(p.goal)}</div>`:''}</button>`).join(''):`<button class="te" onclick="ptOpenForm('${hh(h)}:00')" aria-label="${h}시에 PT 일정 등록">+</button>`}</div>${showNow&&now.getHours()===h?`<i class="now" style="top:${Math.round(now.getMinutes()/60*100)}%"></i>`:''}</div>`}).join('')}</div>`;
+  }else{
+    const days=[...Array(7)].map((_,i)=>addDays(from,i)),ticks=[...Array(span)].map((_,i)=>H0+i).filter(h=>h%3===0);
+    body=`<div class="wkl"><div class="wax"><span class="wd"></span><div class="wa axis">${ticks.map(h=>`<span style="left:${(h-H0)/span*100}%">${hh(h)}</span>`).join('')}</div><span class="wc"></span></div>
+    ${days.map((x,i)=>{const ps=list.filter(p=>p.pt_date===x);return `<button class="wr ${x===today()?'today':''}" onclick="ptDay('${x}')" aria-label="${fmtDate(x)} ${ps.length}건"><span class="wd"><b>${'월화수목금토일'[i]}</b> ${+x.slice(8)}</span><div class="wa">${ticks.map(h=>`<i class="tick" style="left:${(h-H0)/span*100}%"></i>`).join('')}${ps.map(p=>{const same=ps.filter(q=>hr(q)===hr(p)),k=same.indexOf(p);return `<i class="wbar ${p.status}" style="left:${(hr(p)+mn(p)/60-H0)/span*100}%;width:${100/span}%;top:${k*100/same.length}%;height:${100/same.length}%">${esc(nameOf(p.member_id).slice(0,1))}</i>`}).join('')}</div><span class="wc">${ps.length?ps.length+'건':''}</span></button>`}).join('')}</div>`;
+  }
   return `<h2>PT 일정</h2>
   <button class="btn primary" style="margin-top:0" onclick="ptOpenForm()">+ PT 일정 등록</button>
   <div class="seg"><button class="${mode==='day'?'on':''}" onclick="ptSetMode('day')">일</button><button class="${mode==='week'?'on':''}" onclick="ptSetMode('week')">주</button></div>
-  <div data-swipe="pt"><div class="row between" style="margin:12px 0 4px">${navBtn('ptNav(-1)',mode==='day'?'이전 날':'이전 주',-1)}<div style="text-align:center"><b>${title}</b><div class="small muted">${list.length}건${canceled.length?` · 취소 ${canceled.length}건`:''}</div></div>${navBtn('ptNav(1)',mode==='day'?'다음 날':'다음 주',1)}</div>
+  <div data-swipe="pt"><div class="row between" style="margin:12px 0 4px">${navBtn('ptNav(-1)',mode==='day'?'이전 날':'이전 주',-1)}<div style="text-align:center"><b>${title}</b><div class="small muted">${list.length}건${canceled?` · 취소 ${canceled}건`:''}</div></div>${navBtn('ptNav(1)',mode==='day'?'다음 날':'다음 주',1)}</div>
   ${d!==today()&&mode==='day'||mode==='week'&&from!==weekStart(today())?`<button class="chip" style="margin:8px 0" onclick="ptToday()">오늘로</button>`:''}
-  <div class="small muted" style="margin:4px 0;text-align:center">옆으로 밀어서 ${mode==='day'?'날짜':'주'} 이동</div>
-  ${body}</div>${st.ptf?ptSheet():''}`;
+  <div class="tlg"><i class="sd scheduled"></i>예정<i class="sd completed"></i>완료<i class="sd requested"></i>신청</div>
+  ${body}</div>${st.ptf?ptSheet():''}${st.ptSel?ptDetail():''}`;
+}
+/* PT 하나를 누르면 열리는 상세 시트: 수업 기록하기 · 상태 변경 · 신청 승인/거절 */
+const ptShow=id=>{st.ptSel=id;render()};
+const ptHide=()=>{st.ptSel=null;render()};
+function ptDetail(){
+  const p=st.trainerPT.find(x=>x.id===st.ptSel);if(!p){st.ptSel=null;return ''}
+  const m=st.members.find(x=>x.id===p.member_id);
+  return `<div class="sheet-back" onclick="if(event.target===this)ptHide()"><div class="sheet" role="dialog" aria-label="PT 일정 상세">
+    <div class="row between"><h3 style="margin:0">${fmtDate(p.pt_date)} ${esc((p.pt_time||'').slice(0,5))}</h3><button class="x" onclick="ptHide()" aria-label="닫기">닫기</button></div>
+    <div class="row" style="margin-top:14px;gap:10px"><b style="font-size:22px">${esc(m?.name||'회원')}</b><span class="small muted">${esc(m?.member_code||'')}</span>${ptTag(p)}</div>
+    <div class="small muted" style="margin-top:8px">${esc(p.goal)||'수업 목표 미입력'}</div>
+    <div class="row" style="margin-top:16px;flex-wrap:wrap"><button class="btn sm primary" onclick="ptHide();openPT('${p.member_id}')">수업 기록하기</button>
+    <select class="input" style="width:auto;min-height:40px;padding:6px 10px" aria-label="상태" onchange="setPT('${p.id}',this.value)">${Object.entries(PT_STATUS).map(([k,v])=>`<option value="${k}" ${p.status===k?'selected':''}>${v}</option>`).join('')}</select></div>
+    ${p.status==='requested'?`<div class="row" style="margin-top:12px"><button class="btn sm primary" onclick="setPT('${p.id}','scheduled')">승인</button><button class="btn sm" onclick="setPT('${p.id}','canceled')">거절</button></div>`:''}
+  </div></div>`;
 }
 function ptSetMode(m){st.ptMode=m;render()}
 function ptNav(n){st.ptDate=addDays(st.ptDate||today(),n*(st.ptMode==='week'?7:1));render()}
 function ptToday(){st.ptDate=today();render()}
 function ptDay(d){st.ptDate=d;st.ptMode='day';render();window.scrollTo(0,0)}
-function ptOpenForm(){
+function ptOpenForm(time){
   if(!st.members.length)return toast('먼저 회원을 등록해 주세요');
-  st.ptf={member:st.sel?.id||st.members[0].id,date:st.ptDate||today(),time:'19:00',goal:''};render()}
+  st.ptf={member:st.sel?.id||st.members[0].id,date:st.ptDate||today(),time:typeof time==='string'?time:'19:00',goal:''};render()}
 function ptCloseForm(){st.ptf=null;render()}
 const ptSheet=()=>{const f=st.ptf;
   return `<div class="sheet-back" onclick="if(event.target===this)ptCloseForm()"><div class="sheet" role="dialog" aria-label="PT 일정 등록"><div class="row between"><h3 style="margin:0">PT 일정 등록</h3><button class="x" onclick="ptCloseForm()" aria-label="닫기">닫기</button></div>
@@ -1085,8 +1127,8 @@ function myView(){
   const m=st.me,tr=isTrainer();if(tr)ensureCode();
   const sel=(id,opts,val,blank)=>`<select id="${id}" class="input">${blank!=null?`<option value="">${blank}</option>`:''}${opts.map(o=>`<option ${o===val?'selected':''}>${o}</option>`).join('')}</select>`;
   return `<h2>마이</h2>${st.needMig?migHint():''}
-  <div class="card hl"><div class="row"><div class="avatar">${esc((m.name||'?').slice(0,1))}</div><div><b style="font-size:20px">${esc(m.name)} ${tr?'트레이너님':'회원님'}</b>
-  <div style="margin-top:6px">${tr?`<span class="tag pt">강사 코드 ${esc(st.myCode||'…')}</span>`:st.myTrainer?`<span class="tag pt">${esc(st.myTrainer.name)} 트레이너</span>`:'<span class="tag">강사 미연결</span>'}</div></div></div>${levelRow()}</div>
+  <div class="card hl"><div class="row"><div class="avatar">${esc((m.name||'?').slice(0,1))}</div><div style="flex:1;min-width:0"><b style="font-size:20px">${esc(m.name)} ${tr?'트레이너님':'회원님'}</b>
+  ${tr?`<div style="margin-top:6px"><span class="tag pt">강사 코드 ${esc(st.myCode||'…')}</span></div>`:st.myTrainer?`<div style="margin-top:6px"><span class="tag pt">${esc(st.myTrainer.name)} 트레이너</span></div>`:''}${levelRow()}</div></div></div>
   <h3 class="sec">운동</h3>
   <button class="card menu" onclick="resetHF();st.histFrom='my';go('history')"><div>${ico('history',22)}<div><b>운동 기록</b><div class="small muted">${st.logs.length?`총 ${st.logs.length}건 · 검색 · 운동별 최고 무게 · 수정`:'아직 기록이 없어요'}</div></div></div><span class="muted">›</span></button>
   <button class="card menu" onclick="go('inbody')"><div>${ico('inbody',22)}<div><b>인바디</b><div class="small muted">${st.inbody.length?`측정 ${st.inbody.length}건 · 체중 · 골격근량 · 체지방 변화`:'체중·골격근량·체지방을 기록해 변화를 확인해요'}</div></div></div><span class="muted">›</span></button>
@@ -1116,7 +1158,7 @@ const lvIco=(name,n=22)=>`<svg viewBox="0 0 24 24" width="${n}" height="${n}" fi
 function levelRow(){
   if(coaching())return '';
   const lv=levelName(curLevel()),{days,span}=levelStats(st.logs);
-  return `<div class="lvrow"><div class="lvname">${lvIco(lv)}<b>${lv}</b></div><button class="lvlink" onclick="go('level')">운동 등급</button></div>
+  return `<div class="lvrow"><div class="lvname">${lvIco(lv,20)}<b>${lv}</b></div><button class="lvlink" onclick="go('level')">운동 등급</button></div>
   <div class="small muted lvstat">운동한 날 ${days}일 · 운동 기간 ${span}일</div>`;
 }
 /* 운동 등급 페이지: 현재 등급과 전체 등급 기준 (스타터 → 믓쟁이) */
