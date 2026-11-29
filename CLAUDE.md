@@ -76,3 +76,4 @@ Member chooser: no exercise list until the user types a search; picking a part (
 Header: no logo on tab screens (only DEV / DB-update tags); sub-screens (anything not in `tabList()`: history, inbody, level, profile, trainer record) get a sticky `.subhead` with a top-left back arrow (`subBack()`), and 내 정보 has 저장 top-right (`.hact`). 회원 탈퇴 is a small text link at the bottom of 내 정보; 로그아웃 is a small text link at the bottom of 마이. The logo remains on the login screen.
 Member PT tab: single big "PT" title (no eyebrow), only 예정/진행중 PTs are listed (no 지난 PT card); PT log history below stays.
 Trainer 수업 기록 uses exactly the same exercise chooser (search, slide part buttons, exercise dropdown) as the member record; only title (수업 기록), member select, and the 피드백/비고 fields differ.
+Members can delete trainer-made PT logs only when they have no linked trainer (`canDelete`; DB `logs_delete` already allows own rows); editing them stays blocked.
