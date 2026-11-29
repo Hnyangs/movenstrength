@@ -241,6 +241,8 @@ select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
 .backic{background:none;border:none;color:var(--t);width:44px;height:44px;margin-left:-10px;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .subhead .hr{display:flex;gap:10px;align-items:center}.hact{background:none;border:none;color:var(--accent);font:inherit;font-weight:800;font-size:17px;min-height:44px;padding:0 4px;cursor:pointer}
 .tiny{background:none;border:none;color:var(--m);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:12px 0;cursor:pointer}
+
+.card.hl .statb b{color:#2C7A6B}   /* 흰 카드 위 민트 숫자는 대비 확보를 위해 진한 민트 */
 </style>
 </head>
 <body>
@@ -261,7 +263,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-29.11';
+const BUILD='2026-11-29.12';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -1262,6 +1264,22 @@ function unlinkTrainer(){if(!confirm('트레이너 연결을 해제할까요? �
 function copyCode(){navigator.clipboard?.writeText(st.myCode).then(()=>toast('코드를 복사했어요'),()=>toast(st.myCode))}
 
 /* ===== 렌더링 ===== */
+/* 폰의 뒤로가기/스와이프: 하위 화면과 바텀시트는 브라우저 기록에 한 칸씩 쌓아 두고, 뒤로가기를 ← 버튼과 같게 처리한다 (앱 밖으로 나가지 않음) */
+st.hd=0;st.skipPop=0;
+const sheetOpen=()=>!!(st.ptSel||st.ptf||st.wd);
+function syncHistory(){
+  const want=(isSub()?1:0)+(sheetOpen()?1:0);
+  while(st.hd<want){history.pushState({mm:1},'');st.hd++}
+  if(st.hd>want){const n=st.hd-want;st.hd=want;st.skipPop++;history.go(-n)}
+}
+window.addEventListener('popstate',()=>{
+  if(st.skipPop>0){st.skipPop--;return}
+  if(!st.me||st.me.onboarded===false)return;
+  st.hd=Math.max(0,st.hd-1);
+  if(sheetOpen()){st.ptSel=null;st.ptf=null;st.wd=false;render()}
+  else if(isSub())go(subBack()||'home');
+  else render();
+});
 function render(){
   const app=$('#app');
   if(!st.me){app.innerHTML=authView();return}
@@ -1272,7 +1290,7 @@ function render(){
   /* 자동으로 정해진 기록 날짜는 항상 오늘로 맞춘다 (자정 이후·다음날 복원 시 어제 날짜로 저장되는 것 방지). 직접 고른 날짜·수정 중 기록은 유지 */
   if(st.draft&&st.draft.auto&&!st.draft.id&&st.draft.date!==today())st.draft.date=today();
   app.innerHTML=headerView()+`<main>${EYEBROW[st.tab]?`<div class="eyebrow">${EYEBROW[st.tab]}</div>`:''}${V[st.tab]()}</main>`+navView()+(st.wd?withdrawSheet():'');
-  saveUi();
+  syncHistory();saveUi();
 }
 boot();checkUpdate();
 </script>
