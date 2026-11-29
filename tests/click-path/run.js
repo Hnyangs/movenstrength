@@ -54,10 +54,10 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('005 작성 중인 게 없으면 확인 없이 바로 시작',!asked2&&(await p.locator('nav button.on').innerText())==='기록');
  // 006 홈 달력에서 들어온 히스토리는 홈으로 돌아간다
  p=await open(b);await p.click('.wk button >> nth=1');await p.waitForTimeout(100);
- check('006 홈 달력→히스토리: 탭 표시와 뒤로가기가 홈',(await p.locator('nav button.on').innerText())==='홈'&&(await p.locator('.back').innerText()).includes('홈'));
- await p.click('.back');check('006 뒤로가기 → 홈 화면',(await p.locator('nav button.on').innerText())==='홈'&&await p.locator('.hero').count()===1);
+ check('006 홈 달력→히스토리: 탭 표시와 뒤로가기가 홈',(await p.locator('nav button.on').innerText())==='홈'&&(await p.evaluate(()=>subBack()))==='home');
+ await p.click('.backic');check('006 뒤로가기 → 홈 화면',(await p.locator('nav button.on').innerText())==='홈'&&await p.locator('.hero').count()===1);
  await p.click('nav >> text=마이');await p.click('text=운동 기록 >> nth=0');await p.waitForTimeout(100);
- check('006 마이→운동 기록은 그대로 마이',(await p.locator('nav button.on').innerText())==='마이'&&(await p.locator('.back').innerText()).includes('마이'));
+ check('006 마이→운동 기록은 그대로 마이',(await p.locator('nav button.on').innerText())==='마이'&&(await p.evaluate(()=>subBack()))==='my');
  // 007 처음에는 아무것도 고르지 않은 상태, 검색이 맨 위, 그 아래 부위 버튼(드롭다운 아님)
  p=await open(b);await p.click('nav >> text=기록');
  const order=await p.evaluate(()=>{const q=document.querySelector('#ex-q-0').getBoundingClientRect().y,c=document.querySelector('#ex-part-0').getBoundingClientRect().y;return{searchAboveParts:q<c,chips:document.querySelectorAll('#ex-part-0 .chip').length,selects:document.querySelectorAll('#blk-0 select').length,on:document.querySelectorAll('#ex-part-0 .chip.on').length}});
@@ -138,8 +138,8 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await open(b);const navT=(await p.locator('nav').innerText()).replace(/\s+/g,' ').trim();
  check('017 탭바는 홈·기록·PT·마이 (인바디·수업 없음)',navT==='홈 기록 PT 마이',navT);
  await p.click('nav >> text=마이');await p.click('.card.menu:has-text("인바디")');await p.waitForTimeout(100);
- check('017 마이에서 인바디를 열면 마이가 켜져 있고 ‹ 마이로 돌아감',(await p.locator('nav button.on').innerText())==='마이'&&(await p.locator('.back').innerText()).includes('마이')&&(await p.locator('main h2').innerText())==='인바디');
- await p.click('.back');check('017 ‹ 마이 → 마이 화면',(await p.locator('.namebtn').count())===1&&(await p.locator('main h2').count())===0);
+ check('017 마이에서 인바디를 열면 마이가 켜져 있고 ‹ 마이로 돌아감',(await p.locator('nav button.on').innerText())==='마이'&&(await p.evaluate(()=>subBack()))==='my'&&(await p.locator('main h2').innerText())==='인바디');
+ await p.click('.backic');check('017 ‹ 마이 → 마이 화면',(await p.locator('.namebtn').count())===1&&(await p.locator('main h2').count())===0);
  // 018 날짜: 달력 아이콘 + 오늘 날짜 버튼 (제목 줄 오른쪽)
  p=await open(b);await p.click('nav >> text=기록');const dbtn=p.locator('.datebtn');const dtxt=await dbtn.innerText();
  const pos=await p.evaluate(()=>{const h=document.querySelector('.top2 h2').getBoundingClientRect(),d=document.querySelector('.datebtn').getBoundingClientRect();return{sameRow:Math.abs((h.y+h.height/2)-(d.y+d.height/2))<30,right:d.x>h.x+h.width-10,icon:!!document.querySelector('.datebtn svg')}});
@@ -156,10 +156,10 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('020 마이 상단: 등급명, 운동한 날 · 운동 기간, 운동 등급 링크',/루티너|스타터|빌더|마스터|믓쟁이/.test(top)&&top.includes('운동한 날')&&top.includes('운동 기간')&&top.includes('운동 등급'),top);
  check('020 마이 본문의 예전 등급 카드는 없음',!(await p.locator('main').innerText()).includes('기록으로 자동 부여 \n')&&(await p.locator('.fbtn:has-text("등급 기준")').count())===0);
  await p.click('.lvlink');await p.waitForTimeout(100);
- const lv=await p.evaluate(()=>({cards:document.querySelectorAll('.lvc').length,cur:document.querySelectorAll('.lvc.on').length,names:[...document.querySelectorAll('.lvt b')].map(x=>x.innerText).join('|'),head:document.querySelector('.lvhead').innerText.replace(/\s+/g,' '),nav:document.querySelector('nav button.on').innerText,back:document.querySelector('.back').innerText}));
+ const lv=await p.evaluate(()=>({cards:document.querySelectorAll('.lvc').length,cur:document.querySelectorAll('.lvc.on').length,names:[...document.querySelectorAll('.lvt b')].map(x=>x.innerText).join('|'),head:document.querySelector('.lvhead').innerText.replace(/\s+/g,' '),nav:document.querySelector('nav button.on').innerText,back:subBack()==='my'?'마이':'x'}));
  check('020 등급 페이지: 카드 5개 v1~v5, 현재 등급 1개 강조',lv.cards===5&&lv.cur===1&&lv.names.startsWith('v1. 스타터')&&lv.names.endsWith('v5. 믓쟁이'),JSON.stringify(lv));
  check('020 등급 페이지: "OOO 님은 ‘등급’ 입니다." + 마이 탭 + ‹ 마이',/님은 ‘.+’ 입니다/.test(lv.head)&&lv.nav==='마이'&&lv.back.includes('마이'),JSON.stringify(lv));
- await p.click('.back');check('020 ‹ 마이 → 마이 화면',(await p.locator('.namebtn').count())===1&&(await p.locator('main h2').count())===0);
+ await p.click('.backic');check('020 ‹ 마이 → 마이 화면',(await p.locator('.namebtn').count())===1&&(await p.locator('main h2').count())===0);
  // 023 트레이너 홈 = 회원 현황 대시보드
  p=await openT(b);await p.evaluate(()=>{const d=today(),y=addDays(d,-1);__DB.workout_logs.push({id:'w1',user_id:'m1',log_date:d,part:'가슴',exercise:'벤치프레스',sets:[{w:40,r:10}],feedback:'',note:'',is_pt:true,imported:false,created_at:''},{id:'w2',user_id:'m1',log_date:d,part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''});return loadData().then(()=>render())});
  const dh=await p.locator('main').innerText();
@@ -167,7 +167,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  const mr=await p.locator('.mrow').first().innerText();
  check('023 회원 행: 같은 날 2건은 1회로, 이번 주 1 · 이번 달 1',/김회원/.test(mr)&&mr.replace(/\s+/g,' ').includes('1 이번 주'.slice(0,1))&&(await p.locator('.mrow .mc b').allInnerTexts()).join()==='1,1',mr);
  await p.locator('.mrow').first().click();await p.waitForTimeout(250);
- check('023 회원을 누르면 그 회원의 운동 기록, ‹ 홈, 탭은 홈',(await p.locator('main h2').innerText()).includes('김회원')&&(await p.locator('.back').innerText()).includes('홈')&&(await p.locator('nav button.on').innerText()).trim()==='홈');
+ check('023 회원을 누르면 그 회원의 운동 기록, ‹ 홈, 탭은 홈',(await p.locator('main h2').innerText()).includes('김회원')&&(await p.evaluate(()=>subBack()))==='home'&&(await p.locator('nav button.on').innerText()).trim()==='홈');
  // 024 인바디 더블탭
  p=await open(b);await seed(p);await p.evaluate(()=>go('inbody'));await p.waitForTimeout(100);await p.fill('#ib-weight','70');await p.locator('[onclick="saveInbody()"]').dblclick();await p.waitForTimeout(400);
  check('024 인바디 저장을 두 번 눌러도 1건',(await p.evaluate(()=>__calls.filter(c=>c[0]==='inbody_records'&&c[1]==='insert').length))===1);
@@ -202,9 +202,11 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('027 마이: "마이" 제목 없음, 강사 표기 없음, 내 정보 카드는 마이에 없음',!(await p.locator('main h2').count())&&!my.includes('강사')&&!my.includes('생년월일'),my.slice(0,120));
  await p.click('.namebtn');await p.waitForTimeout(100);
  const pf=await p.locator('main').innerText();
- check('027 이름 › → 내 정보 페이지(생년월일 등), ‹ 마이, 탭은 마이',pf.includes('내 정보')&&pf.includes('생년월일')&&(await p.locator('.back').innerText()).includes('마이')&&(await p.locator('nav button.on').innerText()).trim()==='마이');
- await p.fill('#p-name','새이름');await p.click('text=저장하기');await p.waitForTimeout(250);
+ check('027 이름 › → 내 정보 페이지(생년월일 등), ‹ 마이, 탭은 마이',pf.includes('내 정보')&&pf.includes('생년월일')&&(await p.evaluate(()=>subBack()))==='my'&&(await p.locator('nav button.on').innerText()).trim()==='마이');
+ await p.fill('#p-name','새이름');await p.click('.hact');await p.waitForTimeout(250);
  check('027 내 정보 저장',(await p.evaluate(()=>st.me.name))==='새이름');
+ check('028 하위 화면: 상단 로고 없음, 좌측 상단 뒤로가기, 우측 상단 저장, 탈퇴는 내 정보 하단 작게',!(await p.locator('header .wm, header svg:not(.backic svg)').count())&&(await p.locator('.subhead .backic').count())===1&&(await p.locator('.subhead .hact').innerText())==='저장'&&(await p.locator('main .tiny').innerText())==='회원 탈퇴');
+ await p.click('.backic');check('028 마이 하단은 로그아웃 텍스트만, 탈퇴 버튼 없음',(await p.locator('main .tiny').innerText())==='로그아웃'&&!(await p.locator('main').innerText()).includes('회원 탈퇴')&&(await p.locator('header .wm').count())===0);
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(120);
