@@ -68,4 +68,4 @@ Coaching tabs are 홈 · 회원관리 · PT · 마이 (no 기록 tab; `record` h
 
 **PT status (011)**: only trainers create/edit/delete PT rows; members have no PT request. State is derived in `ptState(p)`: 예정 → 진행중 (from start time) → 완료 (start + `PT_MIN`=60 min, or stored `completed`); 수정 is an action (시간 수정), not a status. Detail sheet: 수업 기록하기 / 시간 수정 (`ptEdit` reuses `ptSheet`) / 삭제 (`ptDelete`). PT/home re-render every minute (not while typing).
 
-The trainer/personal mode toggle (`toggleMode`) lives in 마이 (not the header). Trainer 홈 summary card = 이번 달 15회 이상 회원 수 + 이번 달 주 4회 이상(이번 달 중 한 주라도 4일 이상 운동) 회원 수.
+The trainer/personal mode toggle (`toggleMode`) lives in 마이 (not the header). Trainer 홈 summary card = 이번 달 15회 이상 회원 수 only.
