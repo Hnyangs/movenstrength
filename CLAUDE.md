@@ -10,7 +10,7 @@ Other files: `supabase/schema.sql` (tables, auth trigger, RLS policies — run o
 
 ## Installed skills (`.claude/skills/`)
 
-Five skills copied unmodified from the official `affaan-m/ECC` repo (MIT; commit and license in `.claude/skills/ECC-SOURCE.md`): `click-path-audit` (trace what each button does to shared state `st`), `security-review` (auth/RLS/secrets checklist), `safety-guard` (advisory: confirm before destructive commands), `production-audit` (pre-launch readiness triage), `frontend-design-direction` (design direction, honours the existing brand tokens). No hooks or settings were installed; do not add ECC hooks.
+Five skills copied unmodified from the official `affaan-m/ECC` repo (MIT; commit and license in `.claude/skills/ECC-SOURCE.md`): `click-path-audit` (trace what each button does to shared state `st`), `security-review` (auth/RLS/secrets checklist), `safety-guard` (advisory: confirm before destructive commands), `production-audit` (pre-launch readiness triage), `frontend-design-direction` (design direction, honours the existing brand tokens). No hooks or settings were installed; do not add ECC hooks. Also `web-design-guidelines` from `vercel-labs/agent-skills` (MIT, unmodified; source in `.claude/skills/VERCEL-SOURCE.md`): reviews UI code against Web Interface Guidelines (accessibility/interaction), rules bundled locally, no network. Reviewed and deliberately not installed: `nutlope/hallmark` (its rules forbid mono/tracked labels, middle-dot meta strings and status dots that the 믓 design uses) and the `ui-ux-pro-max` plugin (logo/brand/slide tooling clashes with the brand rules).
 
 ## Brand (믓 · MOVE & STRENGTH)
 
