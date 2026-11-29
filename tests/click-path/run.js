@@ -187,7 +187,12 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('026 헤더에 모드 전환 버튼 없음, 마이에 있음',!(await p.locator('header').innerText()).includes('모드')&&(await (async()=>{await p.click('nav >> text=마이');return p.locator('main').innerText()})()).includes('내 개인 운동 모드로 전환'));
  await p.evaluate(()=>{const d=today(),ms=d.slice(0,8),ds=['01','02','03','04'].map(x=>ms+x);ds.forEach((x,i)=>__DB.workout_logs.push({id:'z'+i,user_id:'m1',log_date:x,part:'등',exercise:'로우',sets:[{w:1,r:1}],feedback:'',note:'',is_pt:false,imported:false,created_at:''}));return loadData().then(()=>go('home'))});
  const sm=await p.locator('.card.hl').first().innerText();
- check('026 홈 요약: 15회 이상 회원 수만(주 4회 이상 없음)',sm.includes('15회 이상')&&!sm.includes('주 4회'),sm);
+ check('026 홈 요약: 15회 이상 · 이번 주 4회 이상 · 2일 이상 쉼',sm.includes('15회 이상')&&sm.includes('이번 주 4회 이상')&&sm.includes('2일 이상 쉼'),sm);
+ await p.click('.statb:has-text("15회 이상")');
+ check('026 숫자를 누르면 아래 목록이 필터됨(15회 이상 0명 → 안내)',(await p.locator('.mrow').count())===0&&(await p.locator('.mlist').innerText()).includes('해당하는 회원이 없어요'));
+ await p.click('.statb:has-text("2일 이상")');
+ check('026 2일 이상 쉼 필터 → 회원 노출, 다시 누르면 해제',(await p.locator('.mrow').count())>=0&&(await p.locator('.statb.on').count())===1);
+ await p.click('.statb:has-text("2일 이상")');check('026 필터 해제',(await p.locator('.statb.on').count())===0&&(await p.locator('.mrow').count())===1);
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(120);
