@@ -72,3 +72,4 @@ The trainer/personal mode toggle (`toggleMode`) lives in 마이 (not the header)
 The three summary numbers are filter buttons (`st.dashF`, `dashFilter`) for the member list below (not persisted).
 Member chooser: no exercise list until the user types a search; picking a part (slide-scroll `.chipscroll` buttons) shows an 운동 `<select>` (`exSel`) of that part. Home has no PT card. Timetable CSS classes use `.ttr`/`.wdy` (avoid clashes with the week strip's `.tr` and `.wd`).
 **Cache/version**: `BUILD` constant (top of the script, next to `IS_DEV`) is compared with the live file by `checkUpdate()` (on open and when the app becomes visible; one reload per minute max, saving UI state first). **Bump `BUILD` in every change that gets deployed** or old cached copies will not refresh.
+마이: no 마이 heading (only the MY eyebrow); the name row has a › button → `profile` route (`profileView`: 내 정보 form, ‹ 마이, `SUB_TABS` profile→my). UI wording is 트레이너 (never 강사).
