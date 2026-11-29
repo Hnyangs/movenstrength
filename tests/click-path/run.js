@@ -105,8 +105,8 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.evaluate(()=>{__DB.pt_schedules.push({id:'t9',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(100);await p.locator('.pb').first().click();await p.click('text=수업 기록하기');await p.waitForTimeout(250);
  check('022 PT 시트의 수업 기록하기 → 기록 화면, 탭은 PT',(await p.locator('main h2').innerText())==='수업 기록'&&(await p.locator('nav button.on').innerText()).trim()==='PT');
+ check('022 트레이너 기록도 회원과 같게: 부위 버튼이 있음',(await p.locator('#ex-part-0 .chip').count())>=11);
  await pick(p,0,'벤치프레스','벤치');
- check('022 트레이너 기록: 부위 버튼 없음',(await p.locator('.chips:visible').count())===0);
  const tl=await p.locator('label[for=rec-fb-0],label[for=rec-note-0]').allInnerTexts();
  check('013 트레이너: 제목이 수업 기록',(await p.locator('main h2').innerText())==='수업 기록');
  check('013 트레이너: 피드백 + 비고 2개 (비고는 회원에게 안 보임 표시)',tl.length===2&&tl[0].startsWith('피드백')&&tl[1].startsWith('비고')&&tl[1].includes('보이지 않아요'),JSON.stringify(tl));
@@ -216,6 +216,9 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await openT(b);await p.click('nav >> text=마이');await p.locator('text=인바디').first().click();await p.waitForTimeout(150);
  check('031 트레이너 마이 > 인바디: 탭은 마이, 뒤로가기는 마이',(await p.evaluate(()=>subBack()))==='my'&&(await p.locator('nav button.on').innerText()).trim()==='마이');
  await p.click('.backic');check('031 뒤로 → 마이 화면',(await p.locator('.namebtn').count())===1);
+ p=await open(b);await seed(p);await p.evaluate(()=>{__DB.workout_logs.push({id:'pp1',user_id:'u1',log_date:today(),part:'가슴',exercise:'벤치프레스',sets:[{w:40,r:10}],feedback:'',note:'',is_pt:true,imported:false,created_at:''});return loadData().then(()=>render())});
+ check('032 트레이너 연결 없는 회원은 남은 PT 기록 삭제 가능, 수정은 불가',(await p.evaluate(()=>{const l=st.logs.find(x=>x.id==='pp1');return canDelete(l)&&!canEdit(l)}))===true);
+ await p.evaluate(()=>{st.me.trainer_id='u9'});check('032 트레이너가 연결되어 있으면 PT 기록은 삭제 불가',(await p.evaluate(()=>!canDelete(st.logs.find(x=>x.id==='pp1'))))===true);
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=PT');await p.waitForTimeout(120);
