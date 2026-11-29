@@ -261,7 +261,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-29.3';
+const BUILD='2026-11-29.4';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -321,7 +321,7 @@ const ICON={home:'<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/>',record:'
 const ico=(k,n=22)=>`<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">${ICON[k]}</svg>`;
 /* 믓 심볼: Pretendard Black의 "믓" 글리프 윤곽 (OFL). ㅁ·ㅅ = 초크, ㅡ = 펄스 틸 */
 const logoSvg=n=>`<svg class="mark" viewBox="0 0 64 64" width="${n}" height="${n}" role="img" aria-label="믓"><g transform="translate(3.905 53.975) scale(0.03171 -0.03171)"><path fill="var(--chalk)" d="M1518 1576H246V918H1518ZM558 1328H1202V1168H558ZM1046 456V480H720V456C720 296 592 104 144 52L256 -190C564 -153 768 -45 884 104C997 -45 1201 -153 1512 -190L1626 52C1174 104 1046 296 1046 456Z"/><path fill="var(--accent)" d="M1730 810H42V562H1730Z"/></g></svg>`;
-const EYEBROW={home:'TODAY',record:'',history:'HISTORY',inbody:'INBODY',class:'PT',my:'MY',members:'MEMBERS',pt:'PT SCHEDULE'};
+const EYEBROW={home:'TODAY',record:'',history:'HISTORY',inbody:'INBODY',class:'',my:'MY',members:'MEMBERS',pt:'PT SCHEDULE'};
 
 /* ===== 상태 / 유틸 ===== */
 const $=s=>document.querySelector(s);
@@ -1146,7 +1146,6 @@ function classView(){
   <div class="card hl"><div class="row between"><div><div class="small muted">1:1 PT</div><b style="font-size:18px">${t?esc(t.name)+' 트레이너':'연결된 트레이너가 없어요'}</b>${t?.center_name?`<div class="small muted">${esc(t.center_name)}</div>`:''}</div>${t?'':`<button class="btn sm primary" onclick="go('my')">트레이너 연결</button>`}</div>
   <div class="stats" style="margin-top:14px"><div><b>${new Set(ptLogs.map(l=>l.log_date)).size}</b><span>누적 PT</span></div><div><b>${ups.length}</b><span>예정</span></div></div></div>
   ${ups.length?`<div class="card"><h3>다가오는 PT</h3>${ups.map(p=>`<div class="item"><div><b>${tm(p)}</b>${p.goal?`<div class="small muted">${esc(p.goal)}</div>`:''}</div>${ptTag(p)}</div>`).join('')}</div>`:''}
-  ${(()=>{const done=st.pts.filter(p=>p.status!=='canceled'&&ptState(p)==='completed').slice(-5).reverse();return done.length?`<div class="card"><h3>지난 PT</h3>${done.map(p=>`<div class="item"><div><b>${tm(p)}</b>${p.goal?`<div class="small muted">${esc(p.goal)}</div>`:''}</div>${ptTag(p)}</div>`).join('')}</div>`:''})()}
   <h3 class="sec">PT 기록 · 트레이너 피드백</h3>
   ${parts.length>1?`<div class="chips" style="margin-bottom:6px"><button class="chip ${cp?'':'on'}" onclick="classPartSet('')">전체</button>${parts.map(x=>`<button class="chip ${cp===x?'on':''}" onclick="classPartSet('${x}')">${partLabel(x)}</button>`).join('')}</div>`:''}
   ${dates.length?dates.map(d=>`<div class="date">${fmtDate(d)}${goalOf(d)?` · ${esc(goalOf(d))}`:''}</div>${by[d].map(l=>logCard(l,true)).join('')}`).join(''):`<div class="card center muted">${cp?partLabel(cp)+' 수업 기록이 없어요':'아직 PT 수업 기록이 없어요'}</div>`}
