@@ -153,4 +153,14 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('020 등급 페이지: 카드 5개 v1~v5, 현재 등급 1개 강조',lv.cards===5&&lv.cur===1&&lv.names.startsWith('v1. 스타터')&&lv.names.endsWith('v5. 믓쟁이'),JSON.stringify(lv));
  check('020 등급 페이지: "OOO 님은 ‘등급’ 입니다." + 마이 탭 + ‹ 마이',/님은 ‘.+’ 입니다/.test(lv.head)&&lv.nav==='마이'&&lv.back.includes('마이'),JSON.stringify(lv));
  await p.click('.back');check('020 ‹ 마이 → 마이 화면',(await p.locator('main h2').innerText())==='마이');
+ // 021 트레이너 PT 시간표
+ p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
+ await p.click('nav >> text=PT');await p.waitForTimeout(120);
+ check('021 일 시간표: 시간 눈금 + PT 막대 2개',(await p.locator('.tl .tr').count())>=17&&(await p.locator('.pb').count())===2);
+ await p.locator('.te').first().click();await p.waitForTimeout(80);
+ check('021 빈 시간을 누르면 그 시간으로 등록 시트',(await p.evaluate(()=>st.ptf&&st.ptf.time))==='06:00');
+ await p.evaluate(()=>{st.ptf=null;render()});await p.locator('.pb').first().click();await p.waitForTimeout(80);
+ check('021 PT 막대를 누르면 상세 시트(수업 기록하기)',(await p.locator('.sheet').innerText()).includes('수업 기록하기'));
+ await p.evaluate(()=>ptHide());await p.click('.seg >> text=주');await p.waitForTimeout(80);
+ check('021 주 시간표: 7줄, PT 막대 2개',(await p.locator('.wr').count())===7&&(await p.locator('.wbar').count())===2);
  await b.close();const fail=results.filter(x=>!x).length;console.log(`\n${results.length-fail}/${results.length} 통과`);process.exit(fail?1:0)})();
