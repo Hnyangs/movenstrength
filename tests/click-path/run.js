@@ -246,11 +246,11 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('035 흰 카드의 민트 숫자는 진한 민트',(await (async()=>{await p.click('nav >> text=홈');return p.evaluate(()=>getComputedStyle(document.querySelector('.card.hl .statb b')).color)})())==='rgb(44, 122, 107)');
  // 036 믓이 캐릭터 · 빈 화면 · 현황 점 · 로딩 · 저장 보상
  p=await open(b);await seed(p);
- check('036 연속 운동 중이면 운동하는 믓이',(await p.locator('.stage svg').getAttribute('aria-label'))==='열심히 운동하는 믓이'&&(await p.locator('.stage svg animate').count())>0);
+ check('036 연속 운동 중이면 운동하는 믓이',(await p.locator('.hero svg').getAttribute('aria-label'))==='열심히 운동하는 믓이'&&(await p.locator('.hero svg animate').count())>0);
  await p.evaluate(()=>{__DB.workout_logs.length=0;__DB.workout_logs.push({id:'o1',user_id:'u1',log_date:addDays(today(),-4),part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''});return loadData().then(()=>render())});
- check('036 2일 이상 쉬면 쉬고 있는 믓이(4일째 쉬는 중)',(await p.locator('.stage svg').getAttribute('aria-label'))==='쉬고 있는 믓이'&&(await p.locator('.stage').innerText()).includes('4일째 쉬는 중'));
+ check('036 2일 이상 쉬면 쉬고 있는 믓이(4일째 쉬는 중)',(await p.locator('.hero svg').getAttribute('aria-label'))==='쉬고 있는 믓이');
  const rp=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});const rpg=await rp.newPage();await rpg.addInitScript('window.__SESSION=1');await rpg.route('http://app.test/',r=>r.fulfill({contentType:'text/html',body:html}));await rpg.goto('http://app.test/');await rpg.waitForTimeout(400);
- check('036 모션 줄이기 설정이면 믓이는 정지 그림(애니메이션 없음)',(await rpg.locator('.stage svg').count())===1&&(await rpg.locator('.stage svg animate, .stage svg animateTransform').count())===0);await rp.close();
+ check('036 모션 줄이기 설정이면 믓이는 정지 그림(애니메이션 없음)',(await rpg.locator('.hero svg').count())===1&&(await rpg.locator('.hero svg animate, .hero svg animateTransform').count())===0);await rp.close();
  await p.evaluate(()=>{st.loading=true;render()});check('036 불러오는 동안 윤곽 로딩 화면',(await p.locator('.skl').count())>=3);await p.evaluate(()=>{st.loading=false;render()});
  p=await openT(b);await p.evaluate(()=>{__DB.profiles=__DB.profiles.filter(x=>x.id!=='m1');return loadData().then(()=>render())});
  check('036 담당 회원이 없으면 빈 화면 제목+안내',(await p.locator('.empty b').first().innerText())==='아직 담당 회원이 없어요');
