@@ -261,7 +261,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-29.4';
+const BUILD='2026-11-29.5';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -474,6 +474,7 @@ async function loadData(){
   st.logs=tid?await fetchAll(()=>sb.from('workout_logs').select('*').eq('user_id',tid).order('log_date',{ascending:false}).order('created_at',{ascending:false}).order('id')):[];
   st.tnotes={};st.tnotesOk=false;   /* 비고(트레이너 전용): 선택한 회원의 수업 기록 비고 */
   if(coaching()&&tid){try{(await fetchAll(()=>sb.from('log_trainer_notes').select('log_id,note,workout_logs!inner(user_id)').eq('workout_logs.user_id',tid).order('log_id'))).forEach(r=>{st.tnotes[r.log_id]=r.note});st.tnotesOk=true}catch(e){st.tnotesOk=false}}
+  else if(coaching()){try{ok(await sb.from('log_trainer_notes').select('log_id').limit(1));st.tnotesOk=true}catch(e){st.tnotesOk=false}}   /* 담당 회원이 없어도 테이블 존재 여부로 판단 */
   try{st.inbody=tid?await fetchAll(()=>sb.from('inbody_records').select('*').eq('user_id',tid).order('measured_on',{ascending:false}).order('created_at',{ascending:false}).order('id')):[];st.migMissing=[!('goal' in st.me)&&'002',(st.inbody.length>0&&!('fat_mass' in st.inbody[0]))&&'003',!('center_name' in st.me)&&'005',!('terms_agreed_at' in st.me)&&'007',(coaching()&&!st.tnotesOk)&&'010'].filter(Boolean);st.needMig=st.migMissing.length>0}
   catch(e){st.inbody=[];st.needMig=true;st.migMissing=['002']}   /* migration_002 미실행 */
   st.pts=[];st.reqs=[];st.myTrainer=null;st.trainerPT=[];
