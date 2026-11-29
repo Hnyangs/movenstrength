@@ -598,13 +598,12 @@ function trainerHomeView(){
   const rows=st.members.map(m=>{const ds=[...(days[m.id]||[])];return{m,wk:ds.filter(d=>d>=ws&&d<=we).length,mo:ds.filter(d=>d.slice(0,7)===ms).length,last:ds.sort().pop()||''}});
   const todayPT=st.trainerPT.filter(p=>p.pt_date===t&&p.status!=='canceled').length;
   const n15=rows.filter(r=>r.mo>=15).length;
-  const wk4=rows.filter(r=>{const by={};(days[r.m.id]||[]).forEach(d=>{if(d.slice(0,7)===ms){const w=weekStart(d);by[w]=(by[w]||0)+1}});return Object.values(by).some(c=>c>=4)}).length;
   const row=r=>`<button class="mrow" onclick="openMember('${r.m.id}')" aria-label="${esc(r.m.name)} 운동 기록 보기"><div class="mn"><b>${esc(r.m.name)}</b><span class="small muted">${esc(r.m.member_code||'')}${r.last?` · 마지막 ${shortD(r.last)}`:' · 기록 없음'}</span></div><div class="mc"><b>${r.wk}</b><span>이번 주</span></div><div class="mc"><b>${r.mo}</b><span>${+t.slice(5,7)}월</span></div><span class="mgo">›</span></button>`;
   return `<h2>회원 현황</h2><p class="sub">${fmtDate(t)} · 오늘 PT ${todayPT}건</p>
-  ${st.members.length?`<div class="card hl"><div class="grid2"><div><div class="small muted">${+t.slice(5,7)}월 15회 이상</div><b style="font-size:28px">${n15}</b><span class="small muted"> / ${rows.length}명</span></div><div><div class="small muted">${+t.slice(5,7)}월 주 4회 이상</div><b style="font-size:28px">${wk4}</b><span class="small muted"> / ${rows.length}명</span></div></div></div>
+  ${st.members.length?`<div class="card hl"><div class="grid2"><div><div class="small muted">${+t.slice(5,7)}월 15회 이상</div><b style="font-size:28px">${n15}</b><span class="small muted"> / ${rows.length}명</span></div></div></div>
   <div class="mhead small muted"><span>회원</span><span>이번 주</span><span>${+t.slice(5,7)}월</span><span></span></div>
   <div class="mlist">${rows.map(row).join('')}</div>
-  <p class="small muted" style="margin-top:10px">운동 횟수는 기록이 있는 날 수예요 (PT 포함). 주 4회 이상은 이번 달 중 한 주라도 4일 이상 운동한 회원이에요. 회원을 누르면 운동 기록으로 이동해요.</p>`:noMember()}`;
+  <p class="small muted" style="margin-top:10px">운동 횟수는 기록이 있는 날 수예요 (PT 포함). 회원을 누르면 운동 기록으로 이동해요.</p>`:noMember()}`;
 }
 function openMember(id){resetHF();st.sel=st.members.find(m=>m.id===id)||st.sel;st.histFrom='home';st.tab='history';reload();window.scrollTo(0,0)}
 function nextPT(){return st.pts.filter(p=>p.status!=='canceled'&&ptState(p)!=='completed')}
