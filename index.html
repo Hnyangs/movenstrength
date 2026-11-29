@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#171717">
 <meta name="description" content="믓 — MOVE &amp; STRENGTH. 마실처럼 가볍게, 쇠질처럼 진심으로.">
@@ -157,11 +157,36 @@ input[type=number].input:focus{border-bottom-color:var(--accent)}
 .stats b{font-family:var(--mono);font-weight:700}
 .card.menu{border-bottom:1px solid var(--line);border-top:1px solid var(--line);margin-top:-1px;padding:18px 0}
 .avatar{border-radius:2px}
+
+/* ===== 기록 화면 v2: 핵심 입력(세트)을 화면 위로, 큰 터치 영역, 흐린 플레이스홀더 ===== */
+html{scroll-padding-bottom:160px}
+button,input,select,textarea,label{touch-action:manipulation}
+select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
+.top2{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0 6px}.top2 h2{margin:0;font-size:30px}
+.datein{width:auto;flex:0 0 auto;min-height:44px;padding:8px 10px;font-size:15px;border:1px solid var(--line);border-radius:2px}
+.chipscroll{display:flex;gap:8px;overflow-x:auto;margin:0 calc(var(--gut) * -1) 4px;padding:0 var(--gut) 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chipscroll::-webkit-scrollbar{display:none}.chipscroll .chip{flex:0 0 auto}
+.exsel{margin-top:10px}
+.card.rec{border-top:none;padding-top:6px}
+.fbhead{display:flex;justify-content:space-between;align-items:center;gap:8px}.fbhead .btn{min-height:40px;padding:0 12px;font-size:13px}
+.set{display:grid;grid-template-columns:44px minmax(0,1.35fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:10px}
+.sn{width:44px;height:52px;border-radius:2px;background:none;display:flex;align-items:center;justify-content:center;font-size:15px}
+.sn.del{border:none;background:var(--badbg);color:var(--bad);font-size:22px;cursor:pointer}
+.stp{grid-template-columns:42px minmax(0,1fr) 42px;border-radius:2px}
+.stp button{width:42px;height:52px}
+.stp input{font-family:var(--mono);font-size:18px;font-weight:700;padding:0}
+.stp input::placeholder{color:#59564f;font-weight:500;opacity:1}
+.stp:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.input::placeholder,textarea.input::placeholder{color:#6f6b65;opacity:1}
+.acts{display:flex;gap:8px;margin-top:4px}.acts .btn{margin-top:0;flex:1;min-height:44px;font-size:14px}.acts .btn.warnb{border-color:var(--bad);color:var(--bad)}
+.err{outline:2px solid var(--bad);outline-offset:2px}
+.exr b{min-width:0;overflow-wrap:anywhere}
+.lbl small{font-weight:400}
 </style>
 </head>
 <body>
 <div id="app"></div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ===== 설정 =====
@@ -222,7 +247,7 @@ const ICON={home:'<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/>',record:'
 const ico=(k,n=22)=>`<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">${ICON[k]}</svg>`;
 /* 믓 심볼: Pretendard Black의 "믓" 글리프 윤곽 (OFL). ㅁ·ㅅ = 초크, ㅡ = 펄스 틸 */
 const logoSvg=n=>`<svg class="mark" viewBox="0 0 64 64" width="${n}" height="${n}" role="img" aria-label="믓"><g transform="translate(3.905 53.975) scale(0.03171 -0.03171)"><path fill="var(--chalk)" d="M1518 1576H246V918H1518ZM558 1328H1202V1168H558ZM1046 456V480H720V456C720 296 592 104 144 52L256 -190C564 -153 768 -45 884 104C997 -45 1201 -153 1512 -190L1626 52C1174 104 1046 296 1046 456Z"/><path fill="var(--accent)" d="M1730 810H42V562H1730Z"/></g></svg>`;
-const EYEBROW={home:'TODAY',record:'LOG',history:'HISTORY',inbody:'INBODY',class:'CLASS',my:'MY',members:'MEMBERS',pt:'PT SCHEDULE'};
+const EYEBROW={home:'TODAY',record:'',history:'HISTORY',inbody:'INBODY',class:'CLASS',my:'MY',members:'MEMBERS',pt:'PT SCHEDULE'};
 
 /* ===== 상태 / 유틸 ===== */
 const $=s=>document.querySelector(s);
@@ -241,7 +266,7 @@ const isTrainer=()=>st.me?.role==='trainer';
 const coaching=()=>isTrainer()&&st.mode==='trainer';
 const targetId=()=>coaching()?st.sel?.id:st.me.id;
 const targetProfile=()=>coaching()?st.sel:st.me;
-const newDraft=()=>({date:today(),auto:true,part:'',exercise:'',custom:false,customName:'',sets:[{w:'',r:''}],feedback:'',note:''});
+const newDraft=()=>({date:today(),auto:true,part:'',exercise:'',custom:false,customName:'',sets:[{w:'',r:''}],feedback:'',note:'',del:false});
 st.draft=newDraft();
 
 /* ===== 인증 ===== */
@@ -366,7 +391,9 @@ async function loadData(){
   }
   const tid=targetId();
   st.logs=tid?await fetchAll(()=>sb.from('workout_logs').select('*').eq('user_id',tid).order('log_date',{ascending:false}).order('created_at',{ascending:false}).order('id')):[];
-  try{st.inbody=tid?await fetchAll(()=>sb.from('inbody_records').select('*').eq('user_id',tid).order('measured_on',{ascending:false}).order('created_at',{ascending:false}).order('id')):[];st.needMig=!('goal' in st.me)||!('center_name' in st.me)||!('terms_agreed_at' in st.me)||(st.inbody.length>0&&!('fat_mass' in st.inbody[0]))}
+  st.tnotes={};st.tnotesOk=false;   /* 비고(트레이너 전용): 선택한 회원의 수업 기록 비고 */
+  if(coaching()&&tid){try{(await fetchAll(()=>sb.from('log_trainer_notes').select('log_id,note,workout_logs!inner(user_id)').eq('workout_logs.user_id',tid).order('log_id'))).forEach(r=>{st.tnotes[r.log_id]=r.note});st.tnotesOk=true}catch(e){st.tnotesOk=false}}
+  try{st.inbody=tid?await fetchAll(()=>sb.from('inbody_records').select('*').eq('user_id',tid).order('measured_on',{ascending:false}).order('created_at',{ascending:false}).order('id')):[];st.needMig=!('goal' in st.me)||!('center_name' in st.me)||!('terms_agreed_at' in st.me)||(coaching()&&!st.tnotesOk)||(st.inbody.length>0&&!('fat_mass' in st.inbody[0]))}
   catch(e){st.inbody=[];st.needMig=true}   /* migration_002 미실행 */
   st.pts=[];st.reqs=[];st.myTrainer=null;st.trainerPT=[];
   if(coaching())st.trainerPT=await fetchAll(()=>sb.from('pt_schedules').select('*').eq('trainer_id',me.id).order('pt_date').order('pt_time').order('id'));
@@ -501,7 +528,7 @@ const mLabel=m=>`${esc(m.name)} · ${esc(m.member_code||levelName(m.level))}${m.
 const memberSelect=()=>st.members.length?`<select class="input" style="margin-bottom:12px" onchange="selectMember(this.value)">${st.members.map(m=>`<option value="${m.id}" ${m.id===st.sel?.id?'selected':''}>${mLabel(m)}</option>`).join('')}</select>`:'';
 const ptTag=p=>`<span class="st-tag st-${p.status}">${PT_STATUS[p.status]||p.status}</span>`;
 const noMember=()=>`<div class="card center muted">담당 회원이 없어요.<br>회원 탭에서 이름·이메일로 찾거나 직접 등록하고,<br>마이 탭의 강사 코드를 회원에게 알려주세요.</div>`;
-const migHint=()=>`<div class="card warn">DB 업데이트가 필요해요. Supabase SQL Editor에서 <b>supabase/</b> 폴더의 아직 실행하지 않은 <b>migration_002 ~ 007</b>을 번호 순서대로 실행해 주세요. (인바디 · 간편 로그인 · 회원 코드 · 기록 수정 · 약관 동의 · 회원 탈퇴)</div>`;
+const migHint=()=>`<div class="card warn">DB 업데이트가 필요해요. Supabase SQL Editor에서 <b>supabase/</b> 폴더의 아직 실행하지 않은 <b>migration_002 ~ 010</b>을 번호 순서대로 실행해 주세요. (인바디 · 간편 로그인 · 회원 코드 · 기록 수정 · 약관 동의 · 회원 탈퇴)</div>`;
 
 function openPT(memberId){resetHF();st.sel=st.members.find(m=>m.id===memberId)||st.sel;st.draft=newDraft();st.tab='record';reload();window.scrollTo(0,0)}
 function trainerHomeView(){
@@ -575,38 +602,50 @@ const routineBar=()=>{const R=st.routine;if(!R||coaching())return '';const it=R.
   return `<div class="routine"><div style="min-width:0"><b>추천 루틴 ${R.i+1}/${R.items.length}</b> · ${esc(it.ex)}<div class="small muted">${nx?'다음: '+esc(nx.ex):'마지막 운동이에요'}</div></div><div class="row" style="flex-shrink:0"><button class="btn sm" onclick="routineNext(true)">건너뛰기</button><button class="x" style="white-space:nowrap" onclick="routineStop()">종료</button></div></div>`};
 
 function recordView(){
-  if(coaching()&&!st.sel)return `<h2>회원 운동 기록</h2>${noMember()}`;
-  const d=st.draft,exs0=exercisesOf(d.part);
-  const cur=d.custom?'__custom':d.exercise;
-  const exs=(d.exercise&&!d.custom&&!exs0.includes(d.exercise))?[d.exercise,...exs0]:exs0;   /* 부위를 바꿔도 선택한 종목은 목록에 남긴다 */
-  if(d.id)return `<h2>기록 수정</h2><p class="sub">${coaching()?esc(st.sel.name)+' 회원 · ':''}${fmtDate(d.date)} ${esc(d.exercise)}</p>`+recordForm(d,exs,cur);
-  return `<h2>${coaching()?`${esc(st.sel.name)} 회원 대신 기록`:'운동 기록'}</h2><p class="sub">${coaching()?'오늘 수업 내용을 남겨주세요. 회원에게 그대로 보여요.':'자, 쇠질하러 가자.'}</p>${coaching()?memberSelect():routineBar()}`+recordForm(d,exs,cur);
+  if(coaching()&&!st.sel)return `<h2>수업 기록</h2>${noMember()}`;
+  const d=st.draft;
+  const date=`<input type="date" id="rec-date" class="input datein" aria-label="날짜" autocomplete="off" value="${d.date}" onchange="st.draft.date=this.value;st.draft.auto=false">`;
+  if(d.id)return `<div class="top2"><h2>${coaching()?'수업 기록 수정':'기록 수정'}</h2>${date}</div><p class="sub">${coaching()?esc(st.sel.name)+' 회원 · ':''}${esc(d.exercise)}</p>`+recordForm(d);
+  return `<div class="top2"><h2>${coaching()?'수업 기록':'운동 기록'}</h2>${date}</div>${coaching()?`<p class="sub">${esc(st.sel.name)} 회원의 수업 내용을 남겨주세요</p>${memberSelect()}`:`<p class="sub">자, 쇠질하러 가자.</p>${routineBar()}`}`+recordForm(d);
 }
-function recordForm(d,exs,cur){
-  const nm=d.custom?d.customName.trim():d.exercise,pv=!d.id&&nm?lastRec(nm):null,ph=(i,k,def)=>{const v=pv?.sets[i]?.[k];return v?String(v):def};
+/* 종목 드롭다운: 부위를 고르면 그 부위 종목만, 고르지 않았으면 부위별로 묶어 전부 보여준다 (종목 이름을 모르는 초보도 목록에서 찾을 수 있게) */
+function exOptions(d){
+  const sel=(part,name)=>(d.exercise===name&&!d.custom&&(!d.part||d.part===part))?' selected':'';
+  const opt=(part,name)=>`<option value="${esc(part)}|${esc(name)}"${sel(part,name)}>${esc(name)}</option>`;
+  if(d.part){const list=exercisesOf(d.part);if(d.exercise&&!d.custom&&!list.includes(d.exercise))list.unshift(d.exercise);return list.map(n=>opt(d.part,n)).join('')}
+  const parts=[...PARTS,...Object.keys(st.exercises).filter(x=>!PARTS.includes(x))];
+  return parts.map(pt=>{const list=exercisesOf(pt);return list.length?`<optgroup label="${esc(partLabel(pt))}">${list.map(n=>opt(pt,n)).join('')}</optgroup>`:''}).join('');
+}
+function recordForm(d){
+  const nm=d.custom?d.customName.trim():d.exercise;
+  const memo=coaching()
+    ?`<label class="lbl" for="rec-fb">피드백 <small>· 회원에게 보여요</small></label><textarea id="rec-fb" class="input" autocomplete="off" placeholder="자세 · 통증 · 칭찬할 점…" oninput="st.draft.feedback=this.value">${esc(d.feedback)}</textarea>
+      <label class="lbl" for="rec-note">비고 <small>· 다음 수업 때 참고할 사항, 회원에게는 보이지 않아요</small></label><textarea id="rec-note" class="input" autocomplete="off" placeholder="체크할 사항 · 다음 수업 계획…" oninput="st.draft.note=this.value">${esc(d.note)}</textarea>`
+    :`<label class="lbl" for="rec-fb">메모 <small>· 컨디션 · 통증 등</small></label><textarea id="rec-fb" class="input" autocomplete="off" placeholder="운동 메모를 남겨 보세요 (통증이나 부상이 있다면 꼭 적어주세요)…" oninput="st.draft.feedback=this.value">${esc(d.feedback)}</textarea>
+      ${d.id&&d.note?`<label class="lbl" for="rec-note">메모 2 <small>· 이전 기록의 노트</small></label><textarea id="rec-note" class="input" autocomplete="off" oninput="st.draft.note=this.value">${esc(d.note)}</textarea>`:''}`;
+  const n=d.sets.length;
   return `
-  <div class="card"><label class="lbl">날짜</label><input type="date" class="input" value="${d.date}" onchange="st.draft.date=this.value;st.draft.auto=false">
-  <label class="lbl">부위</label><div class="chips">${PARTS.map(p=>`<button class="chip ${d.part===p?'on':''}" onclick="pickPart('${p}')">${partLabel(p)}</button>`).join('')}</div>
-  ${d.id?'':`<label class="lbl">종목 검색</label><input id="ex-q" class="input" type="search" placeholder="종목 이름으로 검색 (예: 벤치)" oninput="exSearch(this.value)" autocomplete="off"><div id="ex-res"></div>`}
-  <label class="lbl">종목</label><select class="input" onchange="pickEx(this.value)" ${d.part?'':'disabled'}><option value="">${d.part?'종목을 선택하세요':'부위를 먼저 선택하세요 (또는 위에서 검색)'}</option>${exs.map(e=>`<option ${cur===e?'selected':''}>${esc(e)}</option>`).join('')}<option value="__custom" ${d.custom?'selected':''}>+ 직접 입력</option></select>
-  ${d.custom?`<input class="input" style="margin-top:8px" placeholder="종목 이름" value="${esc(d.customName)}" oninput="st.draft.customName=this.value">`:''}
-  ${recentCard(d.custom?d.customName.trim():d.exercise)}
-  <label class="lbl">세트 (무게 kg · 횟수) · ${d.sets.length}세트</label>
-  ${d.sets.map((s,i)=>`<div class="set"><span class="sn">${i+1}</span>
-    <div class="stp"><button onclick="adj(${i},'w',-2.5)">−</button><input type="number" inputmode="decimal" value="${s.w}" placeholder="${ph(i,'w','kg')}" oninput="st.draft.sets[${i}].w=this.value"><button onclick="adj(${i},'w',2.5)">+</button></div>
-    <div class="stp"><button onclick="adj(${i},'r',-1)">−</button><input type="number" inputmode="numeric" value="${s.r}" placeholder="${ph(i,'r','회')}" oninput="st.draft.sets[${i}].r=this.value"><button onclick="adj(${i},'r',1)">+</button></div>
-    <button class="x" onclick="delSet(${i})">✕</button></div>`).join('')}
-  <button class="btn ghost sm" onclick="addSet()">+ 세트 추가</button>
-  <label class="lbl">피드백 ${coaching()?'(회원에게 전달 · 자세 · 통증 여부)':'(컨디션 · 통증 여부 등)'}</label><textarea class="input" placeholder="통증이나 부상이 있다면 꼭 적어주세요" oninput="st.draft.feedback=this.value">${esc(d.feedback)}</textarea>
-  <label class="lbl">노트 ${coaching()?'(수업 메모 · 숙제 · 다음 수업 계획)':'(메모)'}</label><textarea class="input" style="min-height:70px" placeholder="${coaching()?'회원에게 보이는 노트예요':'자유 메모'}" oninput="st.draft.note=this.value">${esc(d.note)}</textarea>
+  <div class="card rec"><div class="chipscroll" role="group" aria-label="부위">${PARTS.map(p=>`<button class="chip ${d.part===p?'on':''}" aria-pressed="${d.part===p}" onclick="pickPart('${p}')">${partLabel(p)}</button>`).join('')}</div>
+  <label class="lbl" for="${d.id?'ex-sel':'ex-q'}">종목</label>
+  ${d.id?'':`<input id="ex-q" class="input" type="search" placeholder="종목 이름으로 검색 (예: 벤치)…" oninput="exSearch(this.value)" autocomplete="off" spellcheck="false"><div id="ex-res"></div>`}
+  <select id="ex-sel" class="input exsel" aria-label="종목 목록에서 고르기" onchange="pickExSel(this.value)"><option value="" ${(d.exercise||d.custom)?'':'selected'}>${d.part?'또는 목록에서 고르기':'또는 목록에서 고르기 (부위별)'}</option>${exOptions(d)}<option value="__custom" ${d.custom?'selected':''}>+ 직접 입력</option></select>
+  ${d.custom?`<input id="ex-custom" class="input" style="margin-top:8px" placeholder="종목 이름" aria-label="직접 입력한 종목 이름" autocomplete="off" value="${esc(d.customName)}" oninput="st.draft.customName=this.value">`:''}
+  ${recentCard(nm)}
+  <label class="lbl">세트 · ${n}세트${d.del?' · 지울 세트의 ✕를 누르세요':''}</label>
+  ${d.sets.map((s,i)=>`<div class="set">${d.del?`<button class="sn del" onclick="delSet(${i})" aria-label="${i+1}세트 삭제">✕</button>`:`<span class="sn">${i+1}</span>`}
+    <div class="stp"><button onclick="adj(${i},'w',-2.5)" aria-label="${i+1}세트 무게 2.5킬로 줄이기">−</button><input type="number" inputmode="decimal" autocomplete="off" aria-label="${i+1}세트 무게(kg)" value="${s.w}" placeholder="kg" oninput="st.draft.sets[${i}].w=this.value"><button onclick="adj(${i},'w',2.5)" aria-label="${i+1}세트 무게 2.5킬로 늘리기">+</button></div>
+    <div class="stp"><button onclick="adj(${i},'r',-1)" aria-label="${i+1}세트 횟수 줄이기">−</button><input type="number" inputmode="numeric" autocomplete="off" aria-label="${i+1}세트 횟수" data-r="${i}" value="${s.r}" placeholder="0" oninput="st.draft.sets[${i}].r=this.value"><button onclick="adj(${i},'r',1)" aria-label="${i+1}세트 횟수 늘리기">+</button></div></div>`).join('')}
+  <div class="acts"><button class="btn ghost sm" onclick="addSet()" ${d.del?'disabled':''}>+ 세트 추가</button><button class="btn ghost sm ${d.del?'warnb':''}" onclick="toggleDel()" ${n<2&&!d.del?'disabled':''}>${d.del?'삭제 끝내기':'세트 삭제'}</button></div>
+  ${memo}
   </div><div style="height:76px"></div>
   <div class="savebar">${d.id?'<button class="btn ghost" onclick="cancelEdit()">취소</button>':''}<button class="btn primary" onclick="saveLog()">${d.id?'수정 저장':'저장하기'}</button></div>`;
 }
 function fillLast(){const d=st.draft,l=lastRec(d.custom?d.customName.trim():d.exercise);if(!l)return;d.sets=l.sets.map(x=>({w:x.w,r:x.r}));render();toast('지난번 기록을 채웠어요. 오늘은 한 개 더.')}
 function recentCard(name){
   if(!name)return '';const rec=st.logs.filter(l=>l.exercise===name).slice(0,1);
-  if(!rec.length)return '';
-  return `<div class="fb" style="margin-top:10px"><b>최근 기록</b>${rec.map(l=>`<div style="margin-top:6px"><span class="small muted">${fmtDate(l.log_date)}${l.is_pt?' · PT':''}</span><div>${setsHtml(l)}</div></div>`).join('')}${st.draft.id?'':`<button class="btn ghost sm" style="margin-top:10px" onclick="fillLast()">지난번 그대로 채우기</button>`}</div>`;
+  if(!rec.length)return `<div class="small muted" style="margin-top:10px">첫 기록이에요. 가벼운 무게로 자세부터 잡아요.</div>`;
+  const l=rec[0];
+  return `<div class="fb" style="margin-top:10px"><div class="fbhead"><div><b>최근 기록</b><div class="small muted">${fmtDate(l.log_date)}${l.is_pt?' · PT':''}</div></div>${st.draft.id?'':`<button class="btn ghost sm" onclick="fillLast()">이 기록 그대로 채우기</button>`}</div><div>${setsHtml(l)}</div><div class="small muted" style="margin-top:8px">${esc(suggest(name).text)}</div></div>`;
 }
 /* 종목 검색: 모든 부위에서 찾고, 고르면 부위+종목이 바로 적용된다. 없으면 '직접 추가'로 이번 기록에 적용 (저장 시 종목 목록에도 등록) */
 const exNorm=x=>String(x).toLowerCase().replace(/\s+/g,'');
@@ -630,35 +669,54 @@ function exAdd(){const v=$('#ex-q').value.trim();if(!v)return;
   if(v.length>60)return toast('종목 이름은 60자 이내로 입력해주세요');
   const d=st.draft;d.custom=true;d.customName=v;d.exercise='';render();toast(`“${v}” 종목을 이번 기록에 적용했어요. 저장하면 종목 목록에도 추가돼요`)}
 function pickPart(p){const d=st.draft;d.part=p;
-  if(d.custom||d.id){render();return}   /* 직접 입력한 종목·수정 중인 기록은 부위만 바꾼다 (종목·세트 유지) */
-  d.customName='';pickEx(exercisesOf(p)[0])}
+  /* 부위만 바꾼다. 종목은 자동으로 고르지 않는다(헬린이가 엉뚱한 종목을 저장하지 않게). 선택한 종목이 다른 부위 것이면 비운다 */
+  if(!d.custom&&!d.id&&d.exercise&&!exercisesOf(p).includes(d.exercise))d.exercise='';
+  render()}
+function pickExSel(v){const d=st.draft;
+  if(v==='__custom'||!v)return pickEx(v);
+  const i=v.indexOf('|');d.part=v.slice(0,i);pickEx(v.slice(i+1))}
 function pickEx(e){
   const d=st.draft;
   if(e==='__custom'){d.custom=true;d.exercise='';d.customName=''}
   else if(!e){d.custom=false;d.exercise=''}
-  else{d.custom=false;d.exercise=e;const s=suggest(e);d.sets=[{w:s.w,r:s.r}]}
+  else{d.custom=false;d.exercise=e;if(!d.sets.some(x=>x.w!==''||x.r!==''))d.sets=[{w:'',r:''}]}   /* 입력칸은 비워 둔다. 추천은 최근 기록 아래 안내 문구로 */
   render();
 }
 function adj(i,k,dv){const s=st.draft.sets[i];s[k]=Math.max(0,Math.round(((+s[k]||0)+dv)*10)/10);render()}
 function addSet(){const d=st.draft;d.sets.push({...(d.sets.at(-1)||{w:'',r:''})});render()}
-function delSet(i){const d=st.draft;d.sets.splice(i,1);if(!d.sets.length)d.sets.push({w:'',r:''});render()}
+function toggleDel(){const d=st.draft;d.del=!d.del;render()}
+function delSet(i){const d=st.draft;d.sets.splice(i,1);if(d.sets.length<2)d.del=false;if(!d.sets.length)d.sets.push({w:'',r:''});render()}
+/* 입력 오류: 토스트로 알리고, 문제 칸을 빨간 테두리로 표시하고 포커스를 옮긴다 */
+function invalid(sel,msg){toast(msg);const el=document.querySelector(sel);if(!el)return;
+  el.classList.add('err');setTimeout(()=>el.classList.remove('err'),2500);
+  const f=el.matches('button,input,select,textarea')?el:el.querySelector('button,input,select,textarea');f?.focus()}
+async function saveTrainerNote(logId,note){   /* 비고: 트레이너만 읽는 테이블(migration_010) */
+  if(!note&&!st.tnotes?.[logId])return;
+  if(!st.tnotesOk)throw new Error('비고를 저장하려면 DB 업데이트(migration_010)가 필요해요');
+  if(note)ok(await sb.from('log_trainer_notes').upsert({log_id:logId,note,updated_at:new Date().toISOString()},{onConflict:'log_id'}));
+  else ok(await sb.from('log_trainer_notes').delete().eq('log_id',logId));
+  (st.tnotes??={})[logId]=note}
 function saveLog(){return run(async()=>{
   if(st.saving)return;   /* 저장 중 두 번 눌러도 한 번만 저장 */
   const d=st.draft,tid=targetId(),exercise=(d.custom?d.customName:d.exercise).trim();
   if(!tid)return toast('회원을 먼저 선택해주세요');
-  if(!d.part)return toast('부위를 선택해주세요');
-  if(!exercise)return toast('종목을 선택하거나 입력해주세요');
-  if(exercise.length>60)return toast('종목 이름은 60자 이내로 입력해주세요');
+  if(!d.part)return invalid('.chipscroll','부위를 선택해주세요');
+  if(!exercise)return invalid(d.custom?'#ex-custom':d.id?'#ex-sel':'#ex-q','종목을 선택하거나 입력해주세요');
+  if(exercise.length>60)return invalid(d.custom?'#ex-custom':'#ex-q','종목 이름은 60자 이내로 입력해주세요');
   const sets=d.sets.filter(s=>+s.r>0).map(s=>({w:+s.w||0,r:+s.r}));
-  if(!sets.length)return toast('횟수를 1회 이상 입력해주세요');
+  if(!sets.length){const k=Math.max(0,d.sets.findIndex(x=>!(+x.r>0)));return invalid(`[data-r="${k}"]`,'횟수를 1회 이상 입력해주세요')}
   const prev=st.logs.filter(l=>l.exercise===exercise),prevBest=Math.max(0,...prev.flatMap(l=>l.sets.map(x=>+x.w||0))),newBest=Math.max(...sets.map(x=>x.w));
   const pr=!d.id&&prev.length>0&&newBest>prevBest;
   st.saving=true;const sb0=document.querySelector('.savebar .btn.primary');if(sb0){sb0.disabled=true;sb0.textContent='저장 중…'}
   try{
   if(d.id){   /* 기록 수정 */
-    const r=await sb.from('workout_logs').update({log_date:d.date,part:d.part,exercise,sets,feedback:d.feedback.trim(),note:d.note.trim()}).eq('id',d.id).select();
+    const r=await sb.from('workout_logs').update({log_date:d.date,part:d.part,exercise,sets,feedback:d.feedback.trim(),...(coaching()?{}:{note:d.note.trim()})}).eq('id',d.id).select();
     if(r.error)throw r.error;if(!r.data?.length)throw new Error('이 기록은 수정할 수 없어요 (DB 업데이트 migration_007 필요)');
-  }else ok(await sb.from('workout_logs').insert({user_id:tid,log_date:d.date,part:d.part,exercise,sets,feedback:d.feedback.trim(),is_pt:coaching(),...(d.note.trim()?{note:d.note.trim()}:{})}));
+    if(coaching())await saveTrainerNote(d.id,d.note.trim());
+  }else{
+    const row=ok(await sb.from('workout_logs').insert({user_id:tid,log_date:d.date,part:d.part,exercise,sets,feedback:d.feedback.trim(),is_pt:coaching()}).select('id').single());
+    if(coaching()&&d.note.trim()){try{await saveTrainerNote(row.id,d.note.trim())}catch(e){toast('기록은 저장됐지만 비고는 저장하지 못했어요: '+(e.message||e))}}
+  }
   if(!(st.exercises[d.part]||[]).includes(exercise)){   /* 새 종목이면 exercises 테이블에도 자동 저장 */
     try{ok(await sb.from('exercises').upsert({body_part:d.part,name:exercise},{onConflict:'body_part,name',ignoreDuplicates:true}));(st.exercises[d.part]??=[]).push(exercise)}
     catch(e){console.warn('exercise save failed',e)}
@@ -674,8 +732,10 @@ function saveLog(){return run(async()=>{
 
 const resetHF=()=>{st.hf={q:'',part:'',ex:'',date:'',limit:60,sort:'desc',edit:false}};
 const setsHtml=l=>l.sets.map((x,i)=>`<span class="pill"><b>${i+1}세트</b> ${+x.w?x.w+'kg':'맨몸'} × ${x.r}회</span>`).join('');
-const hasFb=l=>!!(l.feedback||l.note);
-const fbBody=l=>(l.feedback?esc(l.feedback):'')+(l.feedback&&l.note?'\n':'')+(l.note?'노트 · '+esc(l.note):'');
+/* 수업(PT) 기록의 비고는 트레이너만 본다 (회원 화면에는 note 가 비어 있고, 트레이너 화면에서만 log_trainer_notes 에서 가져온다) */
+const noteOf=l=>coaching()&&l.is_pt?(st.tnotes?.[l.id]||''):(l.note||'');
+const hasFb=l=>!!(l.feedback||noteOf(l));
+const fbBody=l=>(l.feedback?esc(l.feedback):'')+(l.feedback&&noteOf(l)?'\n':'')+(noteOf(l)?(coaching()?'비고':'메모')+' · '+esc(noteOf(l)):'');
 function tgFb(b){const e=b.nextElementSibling;e.hidden=!e.hidden;b.textContent=e.hidden?'피드백 보기 ▸':'피드백 접기 ▾'}
 function tgFbRow(b){const r=b.closest('tr').nextElementSibling;r.hidden=!r.hidden}
 /* 수정 권한: 회원은 PT가 아닌 본인 기록, 트레이너는 담당 회원의 PT 기록·가져온 기록 (migration_007 logs_update) */
@@ -685,13 +745,13 @@ const canDelete=l=>coaching()||!l.is_pt;
 const editBtns=(l,sty='')=>(canEdit(l)||canDelete(l))?`<span class="row" style="gap:6px;display:inline-flex;${sty}">${canEdit(l)?`<button class="btn sm" onclick="editLog('${l.id}')">수정</button>`:''}${canDelete(l)?`<button class="btn sm danger" onclick="delLog('${l.id}')">삭제</button>`:''}</span>`:'';
 function editLog(id){const l=st.logs.find(x=>x.id===id);if(!l)return;
   st.routine=null;st.editFrom='history';
-  st.draft={id:l.id,date:l.log_date,part:l.part,exercise:l.exercise,custom:false,customName:'',sets:l.sets.map(x=>({w:x.w,r:x.r})),feedback:l.feedback||'',note:l.note||''};
+  st.draft={id:l.id,date:l.log_date,part:l.part,exercise:l.exercise,custom:false,customName:'',sets:l.sets.map(x=>({w:x.w,r:x.r})),feedback:l.feedback||'',note:noteOf(l),del:false};
   go('record')}
 function cancelEdit(){st.draft=newDraft();const b=st.editFrom;st.editFrom=null;go(b||'record')}
 function logCard(l,open){return `<div class="card" style="padding:14px 0"><div class="row between"><div><b>${esc(l.exercise)}</b><span class="tag">${esc(partLabel(l.part))}</span>${l.is_pt?'<span class="tag pt">PT</span>':''}</div>${st.hf.edit?editBtns(l):''}</div>
   <div>${setsHtml(l)}</div>${hasFb(l)?`<button class="x fbtn" onclick="tgFb(this)">피드백 ${open?'접기 ▾':'보기 ▸'}</button><div class="fb" ${open?'':'hidden'}>${fbBody(l)}</div>`:''}</div>`}
 function filteredLogs(){const {q,part,ex,date}=st.hf,qq=q.trim().toLowerCase();
-  return st.logs.filter(l=>(!date||l.log_date===date)&&(!part||l.part===part)&&(!ex||l.exercise===ex)&&(!qq||l.exercise.toLowerCase().includes(qq)||(l.feedback||'').toLowerCase().includes(qq)||(l.note||'').toLowerCase().includes(qq)))}
+  return st.logs.filter(l=>(!date||l.log_date===date)&&(!part||l.part===part)&&(!ex||l.exercise===ex)&&(!qq||l.exercise.toLowerCase().includes(qq)||(l.feedback||'').toLowerCase().includes(qq)||noteOf(l).toLowerCase().includes(qq)))}
 const fmtShort=d=>d.slice(2).replace(/-/g,'.')+'('+'일월화수목금토'[new Date(d+'T00:00').getDay()]+')';
 function minMax(list){const out=[],max=Math.max(0,...list.map(l=>l.sets.length));
   for(let i=0;i<max;i++){const ws=list.filter(l=>l.sets[i]).map(l=>+l.sets[i].w);if(!ws.length)continue;
@@ -1063,7 +1123,8 @@ function render(){
   if(!navTab())st.tab=tabList()[0][0];
   /* 자동으로 정해진 기록 날짜는 항상 오늘로 맞춘다 (자정 이후·다음날 복원 시 어제 날짜로 저장되는 것 방지). 직접 고른 날짜·수정 중 기록은 유지 */
   if(st.draft&&st.draft.auto&&!st.draft.id&&st.draft.date!==today())st.draft.date=today();
-  app.innerHTML=headerView()+`<main><div class="eyebrow">${EYEBROW[st.tab]||''}</div>${V[st.tab]()}</main>`+navView()+(st.wd?withdrawSheet():'');
+  app.innerHTML=headerView()+`<main>${EYEBROW[st.tab]?`<div class="eyebrow">${EYEBROW[st.tab]}</div>`:''}${V[st.tab]()}</main>`+navView()+(st.wd?withdrawSheet():'');
+  const cs=document.querySelector('.chipscroll'),on=cs?.querySelector('.on');if(cs&&on)cs.scrollLeft=on.offsetLeft-(cs.clientWidth-on.offsetWidth)/2;   /* 선택한 부위 칩이 보이게 */
   saveUi();
 }
 boot();
