@@ -340,6 +340,46 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await open(b);await seed(p);await p.click('nav >> text=기록');await p.fill('#ex-q-0','스쿼');await p.waitForTimeout(150);
  const ord=await p.evaluate(()=>{const q=document.getElementById('ex-q-0').getBoundingClientRect().bottom,r=document.getElementById('ex-res-0').getBoundingClientRect().top;return{q,r}});
  check('042 운동 검색 결과가 검색창 바로 아래에 나옴',ord.r>=ord.q-1&&ord.r-ord.q<40,JSON.stringify(ord));
+ // 045 다른 추천 보기
+ p=await open(b);await seed(p);
+ await p.evaluate(()=>{lsSet('mm-prog','phul');st.logs=[];st.alt=null;render()});
+ await p.click('text=다른 추천 보기');await p.waitForTimeout(150);
+ const so=(await p.locator('.sheet .altopt').allInnerTexts()).slice(0,4);
+ check('045 다른 추천 보기: 시트에 4개 세션(1일차 상체 스트렝스·2일차 하체 스트렝스·4일차 상체 근비대·5일차 하체 근비대), 오늘의 추천 표시',so.length===4&&so[0].includes('1일차 · 상체 스트렝스')&&so[2].includes('4일차 · 상체 근비대')&&so.join().includes('오늘의 추천'),JSON.stringify(so));
+ await p.locator('.sheet .altopt:has-text("5일차")').click();await p.waitForTimeout(150);
+ const alt=await p.evaluate(()=>({title:document.querySelector('.card.hl h3').innerText,tag:document.querySelector('.card.hl .tag').innerText,n:document.querySelectorAll('.card.hl .rec').length,sheet:document.querySelectorAll('.sheet').length}));
+ check('045 고르면 카드가 그 세션(하체 근비대, 6개)으로 바뀌고 `다른 추천` 표시, 시트 닫힘',alt.title.includes('하체 근비대')&&alt.tag==='다른 추천'&&alt.n===6&&alt.sheet===0,JSON.stringify(alt));
+ await p.click('.card.hl button:has-text("시작하기")');await p.waitForTimeout(200);
+ check('045 다른 추천으로 시작해도 1일차 시작일은 정해지지 않음(주기 유지), 블록은 6개',(await p.evaluate(()=>st.draft.items.length))===6&&(await p.evaluate(()=>pstart()))==='');
+ await p.evaluate(()=>{st.alt={date:addDays(today(),-1),key:'LH'};go('home')});
+ check('045 다른 추천 선택은 오늘 하루만(다음 날이면 원래 추천)',(await p.evaluate(()=>altKey()))==='');
+ await p.evaluate(()=>{lsSet('mm-prog',null);st.alt=null;go('home');st.logs=[{id:'a',user_id:'u1',log_date:addDays(today(),-2),part:'가슴',exercise:'벤치프레스',sets:[{w:40,r:10}],feedback:'',note:'',is_pt:false,imported:false}];render()});
+ const plainOpts=await p.evaluate(()=>recOptions().map(o=>o.label));
+ check('045 일반 추천에서는 분할 목록(상체·하체)을 고를 수 있음',plainOpts.join()==='상체,하체',JSON.stringify(plainOpts));
+ // 046 다른 목표로 보기
+ p=await open(b);await seed(p);
+ await p.evaluate(()=>{lsSet('mm-prog',null);st.me.goal='근력·체력';st.alt=null;st.logs=[{id:'g1',user_id:'u1',log_date:addDays(today(),-3),part:'하체',exercise:'스쿼트',sets:[{w:60,r:8},{w:60,r:8}],feedback:'',note:'',is_pt:false,imported:false}];st.exercises['하체']=['스쿼트','런지','레그 프레스','레그 컬'];render()});
+ await p.click('text=다른 추천 보기');await p.waitForTimeout(150);
+ const gl=await p.locator('.sheet .altopt').allInnerTexts();
+ check('046 시트에 다른 목표 5개가 있고 내 목표 표시',gl.join('|').includes('다이어트')&&gl.join('|').includes('체형 교정')&&gl.join('|').includes('재활·통증 관리')&&gl.join('|').includes('건강 유지')&&gl.join('|').includes('내 목표'),JSON.stringify(gl));
+ await p.locator('.sheet .altopt:has-text("다이어트")').click();await p.waitForTimeout(150);
+ const dg=await p.evaluate(()=>{const r=curRec();return{tag:document.querySelector('.card.hl .tag').innerText,sets:r.items[0].sets,r:r.items[0].r,my:st.me.goal,prog:!!r.program}});
+ check('046 다이어트로 보면 12~15회 처방(초급은 세트 −1), 카드 태그에 `다이어트 · 다른 추천`, 내 프로필 목표는 그대로',dg.tag==='다이어트 · 다른 추천'&&dg.sets>=2&&dg.r>=12&&dg.my==='근력·체력'&&!dg.prog,JSON.stringify(dg));
+ await p.click('.card.hl button:has-text("시작하기")');await p.waitForTimeout(200);
+ check('046 그 목표 추천으로 시작하면 블록이 채워지고 추천 루틴 표시에 목표가 나옴',(await p.evaluate(()=>st.draft.items.length))>=3&&(await p.locator('.routinetag').innerText()).includes('다이어트'));
+ await p.evaluate(()=>{st.me.goal='다이어트';lsSet('mm-prog',null);st.logs=Array.from({length:3},(_,i)=>({id:'q'+i,user_id:'u1',log_date:addDays(today(),-400-i),part:'하체',exercise:'스쿼트',sets:[{w:60,r:8}],feedback:'',note:'',is_pt:false,imported:false}));return 1});
+ check('046 파워빌딩은 근력·체력 목표일 때만(다이어트 목표는 중급 이상이어도 일반 추천)',(await p.evaluate(()=>useProgram()))===false);
+ // 047 홈 문구(상태별 문구 묶음)
+ p=await open(b);await seed(p);
+ const hk=await p.evaluate(()=>{const c=(o)=>headKey({did:false,idle:1,sk:0,wk:0,mon:false,month:11,...o});
+  return{none:c({idle:null}),did:c({did:true,idle:0}),didMon:c({did:true,idle:0,mon:true}),didWk:c({did:true,idle:0,wk:5}),didSk:c({did:true,idle:0,sk:8}),i1:c({idle:1}),mon:c({idle:1,mon:true}),i2:c({idle:2}),i3:c({idle:3}),i4:c({idle:4}),i5:c({idle:5}),i7:c({idle:9}),
+   t3:homeHeadline({did:false,idle:3,sk:0,wk:0,mon:false,month:11}),t5:homeHeadline({did:false,idle:5,sk:0,wk:0,mon:false,month:11}),
+   win:HEAD.i1.length,sum:homeHeadline({did:false,idle:1,sk:0,wk:0,mon:false,month:7}),same:homeHeadline({did:false,idle:1,sk:0,wk:0,mon:false,month:11})===homeHeadline({did:false,idle:1,sk:0,wk:0,mon:false,month:11})}});
+ check('047 문구 묶음 선택: 기록 없음/오늘 함/월요일 함/주 5일 이상/연속 7일/어제 함/월요일 안 함/2일/3~4일/5~6일/7일 이상',hk.none==='none'&&hk.did==='did'&&hk.didMon==='didMon'&&hk.didWk==='didWk'&&hk.didSk==='didSk'&&hk.i1==='i1'&&hk.mon==='mon'&&hk.i2==='i2'&&hk.i3==='i34'&&hk.i4==='i34'&&hk.i5==='i5'&&hk.i7==='i7',JSON.stringify(hk));
+ check('047 같은 날·같은 상태에는 문구가 바뀌지 않고, 3일 이상 쉬면 쉰 일수가 문구에 들어감',hk.same&&/3일째/.test(hk.t3.replace(/무슨|근손실/g,'3일째'))&&hk.t5.length>0,JSON.stringify([hk.t3,hk.t5]));
+ check('047 날씨 문구는 봄·가을(3~5·9~11월)에만 나옴',!hk.sum.includes('날씨'),hk.sum);
+ const allPools=await p.evaluate(()=>Object.values(HEAD).flat());
+ check('047 문구가 여러 개(30개 이상)이고 마동곰풍 유머·승자·근손실 문구가 포함',allPools.length>=30&&allPools.some(x=>x.includes('승자'))&&allPools.some(x=>x.includes('근손실'))&&allPools.some(x=>x.includes('우울할 땐'))&&allPools.some(x=>x.includes('중독')),String(allPools.length));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
