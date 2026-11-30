@@ -298,6 +298,42 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('039 목표가 없으면 등급별 횟수로 처방(기존 방식)',/^\d+-\d+$/.test(eng.fallback),eng.fallback);
  check('039 4주 연속 주 3일 이상 → 디로드 권장, 3주면 아님',eng.deload===true&&eng.nodeload===false);
  check('039 루틴 시작하면 처방 세트 수만큼 세트가 채워짐(근력 4세트, 초급은 3세트 이상)',eng.sets>=3,String(eng.sets));
+ // 040 추천 루틴: 전체 운동을 블록으로, 무게·횟수 자동 채움, 표시만(건너뛰기/종료 없음)
+ p=await open(b);await seed(p);
+ await p.evaluate(()=>{st.me.goal='근력·체력';const L=(ex,part,n,w,r)=>({id:ex+n,user_id:'u1',log_date:addDays(today(),-n),part,exercise:ex,sets:[{w,r},{w,r}],feedback:'',note:'',is_pt:false,imported:false});
+  st.logs=[L('스쿼트','하체',6,60,6),L('레그 프레스','하체',6,100,6),L('런지','하체',6,30,6),L('레그 컬','하체',6,40,6),L('벤치프레스','가슴',1,40,10)];st.exercises['하체']=['스쿼트','레그 프레스','런지','레그 컬','레그 익스텐션'];render()});
+ const rc=await p.evaluate(()=>{const r=recommend();return{n:r.items.length,label:r.pick.label}});
+ check('040 추천 운동이 3~4개',rc.n>=3&&rc.n<=4,JSON.stringify(rc));
+ check('040 홈 추천 카드에는 운동별 기록 버튼이 없고 시작하기 버튼 하나뿐',(await p.locator('.card.hl .item .btn').count())===0&&(await p.locator('.card.hl button:has-text("추천 운동으로 시작하기")').count())===1);
+ await p.click('.card.hl button:has-text("추천 운동으로 시작하기")');await p.waitForTimeout(150);
+ const bl=await p.evaluate(()=>st.draft.items.map(i=>({ex:i.exercise,n:i.sets.length,w:i.sets[0].w,r:i.sets[0].r})));
+ check('040 시작하면 추천 운동이 전부 01·02·03… 블록으로 반영',bl.length===rc.n&&(await p.locator('.bn').allInnerTexts()).join()===[...Array(rc.n)].map((_,i)=>'0'+(i+1)).join(),JSON.stringify(bl));
+ check('040 세트마다 추천 무게·횟수가 자동으로 채워짐(처방 세트 수)',bl.every(x=>x.n>=3&&x.w!==''&&+x.r>0),JSON.stringify(bl));
+ check('040 추천 루틴 표시만 있고 건너뛰기·종료 버튼은 없음',(await p.locator('.routinetag').innerText()).includes('추천 루틴')&&!(await p.locator('main').innerText()).includes('건너뛰기')&&!(await p.locator('main').innerText()).includes('종료'));
+ // 041 파워빌딩 4분할(PHUL) — 시작한 날 기준 7일 주기
+ p=await open(b);await seed(p);
+ const nf=await p.evaluate(()=>{lsSet('mm-prog',null);return useProgram()});
+ check('041 초급·스타터 등급에는 파워빌딩을 쓰지 않음',nf===false);
+ const ph=await p.evaluate(()=>{lsSet('mm-prog','phul');const o={};
+  [0,1,3,4].forEach(i=>{const r=recommend(i);o['d'+i]={n:r.items.length,label:r.pick.label,first:r.items[0].ex,rest:r.program.restDay}});
+  const r2=recommend(2);o.d2={label:r2.pick.label,rest:r2.program.restDay,n:r2.items.length};const r5=recommend(5),r6=recommend(6);o.d5={label:r5.pick.label,rest:r5.program.restDay};o.d6={label:r6.pick.label,rest:r6.program.restDay};return o});
+ check('041 1일차=상체 스트렝스(7개, 벤치프레스) · 2일차=하체 스트렝스(5개) · 4일차=상체 근비대(7개) · 5일차=하체 근비대(6개)',ph.d0.n===7&&ph.d0.first==='벤치프레스(플랫)'&&ph.d1.n===5&&ph.d3.n===7&&ph.d4.n===6&&ph.d0.label==='1일차 상체 스트렝스'&&ph.d1.label==='2일차 하체 스트렝스'&&ph.d3.label==='4일차 상체 근비대'&&ph.d4.label==='5일차 하체 근비대',JSON.stringify(ph));
+ check('041 3일차·6일차·7일차는 휴식 권장(다음 세션 안내: 4일차 / 1일차)',ph.d2.rest&&ph.d2.label==='다음 세션 · 4일차 상체 근비대'&&ph.d5.rest&&ph.d5.label==='다음 세션 · 1일차 상체 스트렝스'&&ph.d6.rest&&ph.d6.label==='다음 세션 · 1일차 상체 스트렝스',JSON.stringify([ph.d2,ph.d5,ph.d6]));
+ const cyc=await p.evaluate(()=>{const o={};lsSet(PSTART_KEY(),null);if(st.me)st.me.program_start=null;o.none=phIndex();
+  [[0,0],[1,1],[2,2],[3,3],[6,6],[7,0],[9,2],[10,3]].forEach(([n,e])=>{lsSet(PSTART_KEY(),addDays(today(),-n));o['n'+n]=phIndex()===e});lsSet(PSTART_KEY(),null);return o});
+ check('041 시작일 기준 일차 계산(시작 전=1일차 미리보기, 8일째=다시 1일차)',cyc.none===0&&cyc.n0&&cyc.n1&&cyc.n2&&cyc.n3&&cyc.n6&&cyc.n7&&cyc.n9&&cyc.n10,JSON.stringify(cyc));
+ const pg=await p.evaluate(()=>{const L=(ex,part,n,w,r,k)=>({id:ex+n+k,user_id:'u1',log_date:addDays(today(),-n),part,exercise:ex,sets:[{w,r},{w,r},{w,r},{w,r}],feedback:'',note:'',is_pt:false,imported:false});
+  st.me.goal='근력·체력';st.logs=[L('벤치프레스(플랫)','가슴',7,80,5,1),L('백 스쿼트','하체',6,100,5,2),L('원암 덤벨로우','등',7,30,12,3)];const r=recommend(0),m={};r.items.forEach(i=>m[i.ex]=i);
+  const sq=recommend(1).items.find(i=>i.ex==='백 스쿼트');return{bench:m['벤치프레스(플랫)'],squat:sq}});
+ check('041 메인 리프트 이중 점진: 벤치 80kg×5(상한) 전 세트 → 82.5kg 3회, 하체 스쿼트 100kg → 105kg(+5)',pg.bench.w===82.5&&pg.bench.r===3&&pg.squat.w===105&&pg.squat.sets===4,JSON.stringify([pg.bench&&pg.bench.w,pg.squat&&pg.squat.w]));
+ await p.evaluate(()=>{st.logs=[];render()});await p.click('.card.hl button:has-text("시작하기")');await p.waitForTimeout(300);
+ const hb=await p.evaluate(()=>({n:st.draft.items.length,hint:st.draft.items[0].hint,start:pstart()}));
+ check('041 처음 시작하면 오늘이 1일차로 기록되고, 오늘 세션 전체가 블록으로(RPE·휴식 안내 포함)',hb.n===7&&/RPE|휴식/.test(hb.hint)&&hb.start===(await p.evaluate(()=>today())),JSON.stringify(hb));
+ await p.evaluate(()=>{lsSet('mm-prog',null);lsSet(PSTART_KEY(),null)});
+ // 042 검색 결과는 검색창 바로 아래
+ p=await open(b);await seed(p);await p.click('nav >> text=기록');await p.fill('#ex-q-0','스쿼');await p.waitForTimeout(150);
+ const ord=await p.evaluate(()=>{const q=document.getElementById('ex-q-0').getBoundingClientRect().bottom,r=document.getElementById('ex-res-0').getBoundingClientRect().top,c=document.getElementById('ex-part-0').getBoundingClientRect().top;return{q,r,c}});
+ check('042 운동 검색 결과가 검색창 바로 아래(부위 버튼보다 위)에 나옴',ord.r>=ord.q-1&&ord.r<ord.c&&ord.r-ord.q<40,JSON.stringify(ord));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
