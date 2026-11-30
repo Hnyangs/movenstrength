@@ -294,7 +294,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-30.6';
+const BUILD='2026-11-30.7';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -613,7 +613,7 @@ function deloadAdvice(){
   return streak>=4?{need:true,weeks:streak,reason:`${streak}주 연속 주 3일 이상 운동했어요. 중량 10%·세트 1개를 줄여 회복해요.`}:{need:false,weeks:streak};
 }
 /* ===== 파워빌딩 4분할 (PHUL 방식, 중급·고급 기본) =====
-   월 상체 스트렝스 · 화 하체 스트렝스 · 수 휴식 · 목 상체 근비대 · 금 하체 근비대 · 주말 휴식.
+   시작한 날 기준 7일 주기: 1일차 상체 스트렝스 · 2일차 하체 스트렝스 · 3일차 휴식 · 4일차 상체 근비대 · 5일차 하체 근비대 · 6·7일차 휴식 (8일차는 다시 1일차).
    스트렝스 데이는 저반복·고중량 메인 리프트(추정 1RM 기준), 근비대 데이는 고반복 보조 운동. names = 운동 목록의 이름 후보(앞에서부터 있는 것을 사용) */
 const PHUL={
   US:{label:'상체 스트렝스',ex:[
@@ -646,15 +646,23 @@ const PHUL={
     {part:'하체',names:['불가리안 스플릿 스쿼트'],reps:[10,12],sets:3,rpe:'8.5',rest:'2분',inc:2},
     {part:'하체',names:['시티드 카프레이즈','스텝박스 카프레이즈','플로어 카프레이즈'],reps:[12,15],sets:4,rest:'60~90초',inc:2.5}]}
 };
-const PH_WEEK={1:'US',2:'LS',4:'UH',5:'LH'};   /* JS 요일(0=일) → 세션 */
-const DOW='일월화수목금토';
-/* 중급·고급(재활 목표 제외)은 파워빌딩 4분할. 테스트용으로 ?prog=phul 로 열면 등급과 무관하게 켠다 */
-const useProgram=()=>{try{const q=new URLSearchParams(location.search).get('prog');if(q==='phul')lsSet('mm-prog','phul');if(q==='off')lsSet('mm-prog',null)}catch(e){}
-  return lsGet('mm-prog')==='phul'||(['중급','고급'].includes(planLevel())&&st.me?.goal!=='재활·통증 관리')};
-function phulPick(wd=new Date(today()+'T00:00').getDay()){
-  let key=PH_WEEK[wd],ahead=0;
-  if(!key)for(let i=1;i<=7;i++){const w=(wd+i)%7;if(PH_WEEK[w]){key=PH_WEEK[w];ahead=i;break}}
-  return{key,...PHUL[key],restDay:ahead>0,nextDow:DOW[(wd+ahead)%7]}}
+const PH_CYCLE=['US','LS','','UH','LH','',''];   /* 주기 안의 일차(0부터): 빈 값 = 휴식 */
+/* 중급·고급(재활 목표 제외)은 파워빌딩 4분할. 초급·스타터는 쓰지 않는다. 개발 환경에서만 ?prog=phul 로 등급과 무관하게 켠다(테스트용) */
+const useProgram=()=>{if(IS_DEV){try{const q=new URLSearchParams(location.search).get('prog');if(q==='phul')lsSet('mm-prog','phul');if(q==='off')lsSet('mm-prog',null)}catch(e){}if(lsGet('mm-prog')==='phul')return true}
+  return ['중급','고급'].includes(planLevel())&&st.me?.goal!=='재활·통증 관리'};
+/* 시작일(1일차): 프로필 program_start(migration_013), 열이 없으면 이 기기의 localStorage */
+const PSTART_KEY=()=>'mm-pstart-'+(st.me?.id||'');
+const pstart=()=>st.me?.program_start||lsGet(PSTART_KEY())||'';
+async function setPstart(d){
+  lsSet(PSTART_KEY(),d);
+  if(st.me&&('program_start' in st.me)){try{const r=await sb.from('profiles').update({program_start:d}).eq('id',st.me.id).select().single();if(!r.error)st.me=r.data}catch(e){}}
+  else if(st.me)st.me.program_start=d}
+/* 오늘이 주기의 몇 일차인지(0부터). 시작 전이면 0(1일차 미리보기) */
+const phIndex=()=>{const st0=pstart();return st0?((daysSince(st0)%7)+7)%7:0};
+function phulPick(idx=phIndex()){
+  let key=PH_CYCLE[idx],ahead=0,at=idx;
+  if(!key)for(let i=1;i<=7;i++){const j=(idx+i)%7;if(PH_CYCLE[j]){key=PH_CYCLE[j];ahead=i;at=j;break}}
+  return{key,...PHUL[key],restDay:ahead>0,dayNo:at+1,today:idx+1,started:!!pstart()}}
 const resolveEx=(sp)=>{const have=new Set([...(st.exercises[sp.part]||[]),...st.logs.map(l=>l.exercise)]);return sp.names.find(n=>have.has(n))||sp.names[0]};
 function suggest(ex,spec){
   const pl=planLevel(),sc=spec?{reps:spec.reps,sets:spec.sets,rest:spec.rest}:goalScheme(),[rmin,rmax]=sc.reps,sets=spec?spec.sets:Math.max(2,sc.sets-(pl==='초급'?1:0));
@@ -676,12 +684,12 @@ function suggest(ex,spec){
   }else{r=top.r+1;msg=`${r}회로 늘리기`;why=`지난번 ${top.r}회 → ${r}회`}
   return{...base,text:`${head} · ${msg}`,w,r,flag,e1:Math.round(top.e1),why,target:w>0?`${w}kg × ${r}회`:`${r}회`};
 }
-function recommend(wd){
+function recommend(idx){
   const level=curLevel(),pl=planLevel(),dl=deloadAdvice();
   let pick,items,program=null;
   if(useProgram()){
-    const ph=phulPick(wd);program=ph;
-    pick={label:ph.restDay?`다음 세션 · ${ph.nextDow} ${ph.label}`:ph.label,parts:[...new Set(ph.ex.map(e=>e.part))]};
+    const ph=phulPick(idx);program=ph;
+    pick={label:ph.restDay?`다음 세션 · ${ph.dayNo}일차 ${ph.label}`:`${ph.dayNo}일차 ${ph.label}`,parts:[...new Set(ph.ex.map(e=>e.part))]};
     items=ph.ex.map(sp=>{const ex=resolveEx(sp);return{part:sp.part,ex,...suggest(ex,sp),rpe:sp.rpe||'',rest:sp.rest,main:!!sp.main,ss:!!sp.ss}});
   }else{
     let plan=PLANS[pl];
@@ -857,7 +865,8 @@ function homeView(){
   ${r.deload?`<div class="small" style="margin:10px 0 0"><b>디로드 주</b> · 중량 −12% · 세트 절반</div>`:''}
   ${r.items.length&&!r.program?`<div class="recsum">${r.items[0].sets}세트 · 휴식 ${esc(r.scheme.rest.replace('세트 사이 ',''))}</div>`:''}
   ${r.items.map(i=>`<div class="rec"><div class="rl"><b>${esc(i.ex)}</b> <span class="tag">${esc(partLabel(i.part))}</span>${i.flag==='plateau'?' <span class="tag">정체</span>':''}</div><div class="rt">${esc(i.target||'')}<small>${i.sets}세트</small></div></div>`).join('')}
-  ${r.items.length?`<button class="btn primary" onclick="startRoutine()">${r.program&&r.program.restDay?'쉬는 날이지만 시작하기':'추천 운동으로 시작하기'} (${r.items.length}개)</button>`:''}</div>`;
+  ${r.items.length?`<button class="btn primary" onclick="startRoutine()">${r.program&&r.program.restDay?'쉬는 날이지만 시작하기':'추천 운동으로 시작하기'} (${r.items.length}개)</button>`:''}
+  ${r.program&&r.program.started?`<div style="text-align:center"><button class="tiny" onclick="restartProgram()">오늘부터 1일차로 다시 시작</button></div>`:''}</div>`;
 }
 function weekStrip(){
   const base=new Date(today()+'T00:00');base.setDate(base.getDate()-(base.getDay()+6)%7+st.week*7);
@@ -882,6 +891,7 @@ function recordOn(d){if(!confirmDiscard())return;st.draft=newDraft();st.draft.da
 const blockDirty=it=>!!(it.feedback.trim()||it.note.trim()||it.customName.trim()||it.sets.some(x=>x.w!==''&&x.w!=null));
 const draftDirty=()=>{const d=st.draft;return !!d&&!d.id&&(d.items.length>1||d.items.some(blockDirty))};
 const confirmDiscard=()=>!draftDirty()||confirm('작성 중인 기록이 있어요. 새로 시작하면 사라져요. 계속할까요?');
+function restartProgram(){if(!confirm('오늘을 1일차(상체 스트렝스)로 다시 시작할까요?'))return;run(async()=>{await setPstart(today());render();toast('오늘이 1일차예요')})}
 function startEx(p,e){st.routine=null;const g=suggest(e);loadItem({part:p,ex:e,r:g.r,w:g.w,sets:g.sets,text:g.text})}
 function loadItem(it){
   const b=(st.draft=newDraft()).items[0];b.part=it.part;b.exercise=it.ex;b.choosing=false;
@@ -889,7 +899,8 @@ function loadItem(it){
   st.tab='record';render();window.scrollTo(0,0);
 }
 /* 추천 운동으로 시작하기: 추천된 운동 전부를 01·02·03… 블록으로 기록 화면에 채운다 (세트 수·무게·횟수 처방대로) */
-function startRoutine(){const rec=recommend(),items=rec.items;if(!items.length)return;if(!confirmDiscard())return;
+async function startRoutine(){const rec=recommend(),items=rec.items;if(!items.length)return;if(!confirmDiscard())return;
+  if(rec.program&&!rec.program.started)await setPstart(today());   /* 처음 시작한 날이 1일차 */
   const d=newDraft();d.items=items.map(it=>({...newItem(),part:it.part,exercise:it.ex,choosing:false,hint:[it.main?'메인 리프트':it.ss?'슈퍼세트':'',it.rpe?'RPE '+it.rpe:'',it.rest?'휴식 '+it.rest:''].filter(Boolean).join(' · '),sets:Array.from({length:Math.max(1,it.sets||1)},()=>({w:+it.w>0?it.w:'',r:it.r}))}));
   st.draft=d;st.routine={label:rec.pick.label,goal:rec.program?'파워빌딩':(st.me?.goal||''),n:items.length};st.tab='record';render();window.scrollTo(0,0)}
 const routineBar=()=>{const R=st.routine;if(!R||coaching()||st.draft.id)return '';
