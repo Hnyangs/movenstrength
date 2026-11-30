@@ -340,35 +340,29 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await open(b);await seed(p);await p.click('nav >> text=기록');await p.fill('#ex-q-0','스쿼');await p.waitForTimeout(150);
  const ord=await p.evaluate(()=>{const q=document.getElementById('ex-q-0').getBoundingClientRect().bottom,r=document.getElementById('ex-res-0').getBoundingClientRect().top;return{q,r}});
  check('042 운동 검색 결과가 검색창 바로 아래에 나옴',ord.r>=ord.q-1&&ord.r-ord.q<40,JSON.stringify(ord));
- // 045 다른 추천 보기
+ // 045 다른 추천 보기: 부위와 목표를 따로 고르고 한 번에 적용
  p=await open(b);await seed(p);
- await p.evaluate(()=>{lsSet('mm-prog','phul');st.logs=[];st.alt=null;render()});
+ await p.evaluate(()=>{lsSet('mm-prog','phul');st.me.goal='근력·체력';st.alt=null;st.logs=[];st.exercises['하체']=['스쿼트','런지','레그 프레스','레그 컬'];render()});
  await p.click('text=다른 추천 보기');await p.waitForTimeout(150);
- const so=(await p.locator('.sheet .altopt').allInnerTexts()).slice(0,4);
- check('045 다른 추천 보기: 시트에 4개 세션(1일차 상체 스트렝스·2일차 하체 스트렝스·4일차 상체 근비대·5일차 하체 근비대), 오늘의 추천 표시',so.length===4&&so[0].includes('1일차 · 상체 스트렝스')&&so[2].includes('4일차 · 상체 근비대')&&so.join().includes('오늘의 추천'),JSON.stringify(so));
- await p.locator('.sheet .altopt:has-text("5일차")').click();await p.waitForTimeout(150);
- const alt=await p.evaluate(()=>({title:document.querySelector('.card.hl h3').innerText,tag:document.querySelector('.card.hl .tag').innerText,n:document.querySelectorAll('.card.hl .rec').length,sheet:document.querySelectorAll('.sheet').length}));
- check('045 고르면 카드가 그 세션(하체 근비대, 6개)으로 바뀌고 `다른 추천` 표시, 시트 닫힘',alt.title.includes('하체 근비대')&&alt.tag==='다른 추천'&&alt.n===6&&alt.sheet===0,JSON.stringify(alt));
+ const shx=await p.locator('.sheet').innerText();
+ check('045 시트: 부위 8개(자동 포함)와 목표 5개가 따로 있고 › 표시 없음',shx.includes('부위')&&shx.includes('목표')&&(await p.locator('.sheet .altopt').count())===13&&!shx.includes('›')&&shx.includes('내 목표')&&!shx.includes('일차'));
+ await p.locator('.sheet .altopt:has-text("하체")').first().click();await p.waitForTimeout(100);
+ const dr=await p.evaluate(()=>({part:st.altDraft.part,goal:st.altDraft.goal,alt:!!altOf()}));
+ check('045 고르기만 하면 아직 적용되지 않고(부위·목표는 서로 영향 없음), 목표는 그대로',dr.part==='하체'&&dr.goal==='근력·체력'&&dr.alt===false);
+ await p.locator('.sheet .altopt:has-text("다이어트")').click();await p.waitForTimeout(100);
+ const dr2=await p.evaluate(()=>({part:st.altDraft.part,goal:st.altDraft.goal}));
+ check('045 목표를 바꿔도 부위 선택은 그대로 유지',dr2.part==='하체'&&dr2.goal==='다이어트');
+ await p.click('.sheet button:has-text("이 추천으로 보기")');await p.waitForTimeout(150);
+ const ap=await p.evaluate(()=>{const r=curRec();return{tag:document.querySelector('.card.hl .tag').innerText,title:document.querySelector('.card.hl h3').innerText,parts:[...new Set(r.items.map(i=>i.part))].join(),sets:r.items[0].sets,r:r.items[0].r,my:st.me.goal,prog:!!r.program,n:r.items.length}});
+ check('045 하체 + 다이어트 적용: 하체 운동 3~4개, 12~15회 처방(파워빌딩 아님), 태그 `다이어트 · 다른 추천`, 내 목표는 그대로',ap.tag==='다이어트 · 다른 추천'&&ap.title.includes('하체')&&ap.parts==='하체'&&ap.n>=3&&ap.n<=4&&ap.r>=12&&!ap.prog&&ap.my==='근력·체력',JSON.stringify(ap));
  await p.click('.card.hl button:has-text("시작하기")');await p.waitForTimeout(200);
- check('045 다른 추천으로 시작해도 1일차 시작일은 정해지지 않음(주기 유지), 블록은 6개',(await p.evaluate(()=>st.draft.items.length))===6&&(await p.evaluate(()=>pstart()))==='');
- await p.evaluate(()=>{st.alt={date:addDays(today(),-1),key:'LH'};go('home')});
- check('045 다른 추천 선택은 오늘 하루만(다음 날이면 원래 추천)',(await p.evaluate(()=>altKey()))==='');
- await p.evaluate(()=>{lsSet('mm-prog',null);st.alt=null;go('home');st.logs=[{id:'a',user_id:'u1',log_date:addDays(today(),-2),part:'가슴',exercise:'벤치프레스',sets:[{w:40,r:10}],feedback:'',note:'',is_pt:false,imported:false}];render()});
- const plainOpts=await p.evaluate(()=>recOptions().map(o=>o.label));
- check('045 일반 추천에서는 분할 목록(상체·하체)을 고를 수 있음',plainOpts.join()==='상체,하체',JSON.stringify(plainOpts));
- // 046 다른 목표로 보기
- p=await open(b);await seed(p);
- await p.evaluate(()=>{lsSet('mm-prog',null);st.me.goal='근력·체력';st.alt=null;st.logs=[{id:'g1',user_id:'u1',log_date:addDays(today(),-3),part:'하체',exercise:'스쿼트',sets:[{w:60,r:8},{w:60,r:8}],feedback:'',note:'',is_pt:false,imported:false}];st.exercises['하체']=['스쿼트','런지','레그 프레스','레그 컬'];render()});
- await p.click('text=다른 추천 보기');await p.waitForTimeout(150);
- const gl=await p.locator('.sheet .altopt').allInnerTexts();
- check('046 시트에 다른 목표 5개가 있고 내 목표 표시',gl.join('|').includes('다이어트')&&gl.join('|').includes('체형 교정')&&gl.join('|').includes('재활·통증 관리')&&gl.join('|').includes('건강 유지')&&gl.join('|').includes('내 목표'),JSON.stringify(gl));
- await p.locator('.sheet .altopt:has-text("다이어트")').click();await p.waitForTimeout(150);
- const dg=await p.evaluate(()=>{const r=curRec();return{tag:document.querySelector('.card.hl .tag').innerText,sets:r.items[0].sets,r:r.items[0].r,my:st.me.goal,prog:!!r.program}});
- check('046 다이어트로 보면 12~15회 처방(초급은 세트 −1), 카드 태그에 `다이어트 · 다른 추천`, 내 프로필 목표는 그대로',dg.tag==='다이어트 · 다른 추천'&&dg.sets>=2&&dg.r>=12&&dg.my==='근력·체력'&&!dg.prog,JSON.stringify(dg));
- await p.click('.card.hl button:has-text("시작하기")');await p.waitForTimeout(200);
- check('046 그 목표 추천으로 시작하면 블록이 채워지고 추천 루틴 표시에 목표가 나옴',(await p.evaluate(()=>st.draft.items.length))>=3&&(await p.locator('.routinetag').innerText()).includes('다이어트'));
- await p.evaluate(()=>{st.me.goal='다이어트';lsSet('mm-prog',null);st.logs=Array.from({length:3},(_,i)=>({id:'q'+i,user_id:'u1',log_date:addDays(today(),-400-i),part:'하체',exercise:'스쿼트',sets:[{w:60,r:8}],feedback:'',note:'',is_pt:false,imported:false}));return 1});
- check('046 파워빌딩은 근력·체력 목표일 때만(다이어트 목표는 중급 이상이어도 일반 추천)',(await p.evaluate(()=>useProgram()))===false);
+ check('045 그 추천으로 시작하면 하체 블록이 채워지고 추천 루틴 표시에 목표가 나옴',(await p.evaluate(()=>st.draft.items.length))>=3&&(await p.locator('.routinetag').innerText()).includes('다이어트'));
+ await p.evaluate(()=>{go('home');st.alt={date:addDays(today(),-1),goal:'다이어트',part:'하체'}});
+ check('045 다른 추천은 오늘 하루만(다음 날이면 원래 추천)',(await p.evaluate(()=>!altOf())));
+ await p.evaluate(()=>{st.alt=null;render()});await p.click('text=다른 추천 보기');await p.waitForTimeout(100);await p.locator('.sheet .altopt:has-text("팔")').click();await p.click('.sheet button:has-text("이 추천으로 보기")');await p.waitForTimeout(120);
+ const arm=await p.evaluate(()=>({tag:document.querySelector('.card.hl .tag').innerText,prog:!!curRec().program}));
+ check('045 부위만 바꿔도 적용(내 목표 그대로, 파워빌딩 세션 대신 그 부위 추천)',arm.tag==='다른 추천'&&!arm.prog,JSON.stringify(arm));
+ await p.evaluate(()=>lsSet('mm-prog',null));
  // 047 홈 문구(상태별 문구 묶음)
  p=await open(b);await seed(p);
  const hk=await p.evaluate(()=>{const c=(o)=>headKey({did:false,idle:1,sk:0,wk:0,mon:false,month:11,...o});
@@ -380,10 +374,23 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('047 날씨 문구는 봄·가을(3~5·9~11월)에만 나옴',!hk.sum.includes('날씨'),hk.sum);
  const allPools=await p.evaluate(()=>Object.values(HEAD).flat());
  check('047 문구가 여러 개(30개 이상)이고 마동곰풍 유머·승자·근손실 문구가 포함',allPools.length>=30&&allPools.some(x=>x.includes('승자'))&&allPools.some(x=>x.includes('근손실'))&&allPools.some(x=>x.includes('우울할 땐'))&&allPools.some(x=>x.includes('중독')),String(allPools.length));
- // 048 다른 추천 시트: › 표시 없이 선택 표시(라디오)만
- p=await open(b);await seed(p);await p.evaluate(()=>{lsSet('mm-prog','phul');st.alt=null;st.logs=[];render()});await p.click('text=다른 추천 보기');await p.waitForTimeout(120);
- check('048 다른 추천 시트에 › 표시가 없고 선택 표시(라디오)가 있음',!(await p.locator('.sheet').innerText()).includes('›')&&(await p.locator('.sheet .altopt .rdo').count())===9&&(await p.locator('.sheet .altopt[aria-checked=true]').count())===2);
- await p.evaluate(()=>lsSet('mm-prog',null));
+ // 049 목표별 전용 프로그램: 다이어트=숨차는 전신 서킷, 재활=낮은 강도 안정화
+ p=await open(b);await seed(p);
+ const gpt=await p.evaluate(()=>{lsSet('mm-prog',null);const o={};st.logs=[];
+  st.me.goal='다이어트';let r=recommend();o.dLabel=r.pick.label;o.dN=r.items.length;o.dNames=r.items.map(i=>i.ex).join();o.dUnit=r.items[0].unit;o.dSets=r.items[0].sets;o.dLine=r.gp.line;
+  const L=(ex,part)=>({id:ex,user_id:'u1',log_date:today(),part,exercise:ex,sets:[{w:0,r:10}],feedback:'',note:'',is_pt:false,imported:false});
+  st.logs=[L('버피테스트','전신'),L('마운틴클라이밍','전신'),L('점핑잭','전신')];o.next=recommend().pick.label;
+  st.logs=[];st.me.goal='재활·통증 관리';r=recommend();o.rLabel=r.pick.label;o.rNames=r.items.map(i=>i.ex).join();o.rSets=r.items[0].sets;o.rRep=r.items[0].r;o.rNote=r.items[0].note;o.rW=r.items[0].w;
+  st.me.goal='다이어트';o.dLower=recommend(undefined,'하체').items.map(i=>i.ex).join();o.dFull=recommend(undefined,'전신').pick.label;
+  st.me.goal='체형 교정';o.pLabel=recommend().pick.label;st.me.goal='건강 유지';o.hLabel=recommend().pick.label;return o});
+ check('049 다이어트: 전신 서킷(버피테스트·마운틴클라이밍·점핑잭 등 5개), 3라운드, 짧은 휴식',gpt.dLabel==='전신 서킷'&&gpt.dN===5&&gpt.dNames.includes('버피테스트')&&gpt.dNames.includes('마운틴클라이밍')&&gpt.dUnit==='라운드'&&gpt.dSets===3&&gpt.dLine.includes('20~30초'),JSON.stringify([gpt.dLabel,gpt.dNames,gpt.dLine]));
+ check('049 다이어트: 전신 서킷을 한 다음에는 B 세션(유산소 + 하체·상체)',gpt.next==='유산소 + 하체·상체',gpt.next);
+ check('049 재활·통증: 낮은 강도 안정화(데드버그·버드독·힙브릿지 등), 2세트, 무게 없음, 통증 주의 안내',gpt.rLabel==='코어·하체 안정화'&&gpt.rNames.includes('데드버그')&&gpt.rNames.includes('버드독')&&gpt.rSets===2&&gpt.rW===''&&gpt.rNote.includes('통증'),JSON.stringify([gpt.rLabel,gpt.rNames,gpt.rSets,gpt.rNote]));
+ check('049 다이어트 + 하체 선택: 하체 서킷(점프 스쿼트·워킹런지 등), 전신 선택은 전신 서킷',gpt.dLower.includes('워킹런지')&&gpt.dLower.includes('점프 스쿼트')&&gpt.dFull==='전신 서킷',JSON.stringify([gpt.dLower,gpt.dFull]));
+ check('049 체형 교정·건강 유지도 전용 세션(상체 자세 교정 / 전신 균형 A)',gpt.pLabel==='상체 자세 교정'&&gpt.hLabel==='전신 균형 A',JSON.stringify([gpt.pLabel,gpt.hLabel]));
+ await p.evaluate(()=>{st.me.goal='재활·통증 관리';st.logs=[];render()});await p.click('.card.hl button:has-text("시작하기")');await p.waitForTimeout(200);
+ const hr=await p.evaluate(()=>({n:st.draft.items.length,hint:st.draft.items[0].hint,sets:st.draft.items[0].sets.length,w:st.draft.items[0].sets[0].w}));
+ check('049 재활 추천으로 시작하면 블록 5개, 안내(통증 없는 범위), 2세트, 무게 비움',hr.n===5&&hr.hint.includes('통증')&&hr.sets===2&&hr.w==='',JSON.stringify(hr));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
