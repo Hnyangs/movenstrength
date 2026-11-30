@@ -276,7 +276,7 @@ select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
 .bhint{margin:-4px 0 10px;font-size:13px;color:var(--m)}
 
 .altopt{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:none;border:none;border-top:1px solid var(--line);color:inherit;font:inherit;padding:14px 0;min-height:60px;cursor:pointer}
-.altopt b{font-size:17px}.altopt.on b{color:var(--accent)}.altopt>span:last-child{color:var(--m);font-size:22px}
+.altopt b{font-size:17px}.altopt.on b{color:var(--accent)}.altopt .rdo{flex:0 0 auto;width:20px;height:20px;border:2px solid var(--m);border-radius:50%;box-sizing:border-box}.altopt.on .rdo{border-color:var(--accent);background:radial-gradient(var(--accent) 0 45%,transparent 50%)}
 
 .card.hl .row.between .tag{white-space:nowrap;flex:0 0 auto}.card.hl .row.between h3{min-width:0;font-size:20px;line-height:1.25}
 
@@ -301,7 +301,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-30.15';
+const BUILD='2026-11-30.16';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -988,9 +988,9 @@ function pickGoal(g){st.alt=g&&g!==st.me.goal?{date:today(),key:'',goal:g}:null;
 const altSheet=()=>{const cur=altKey(),opts=recOptions();
   return `<div class="sheet-back" onclick="if(event.target===this)closeAlt()"><div class="sheet" role="dialog" aria-label="다른 추천 보기"><div class="row between"><h3 style="margin:0">다른 추천 보기</h3><button class="x" onclick="closeAlt()" aria-label="닫기">닫기</button></div>
   <p class="small muted" style="margin:8px 0 4px">오늘 하루만 바뀌고, 내 목표와 내일 추천은 그대로예요.</p>
-  ${opts.map(o=>`<button class="altopt ${(cur?cur===o.key:o.rec)?'on':''}" onclick="pickAlt('${o.rec&&!cur?'':o.key}')"><div><b>${esc(o.label)}</b>${o.rec?' <span class="tag">오늘의 추천</span>':''}<div class="small muted">${esc(o.sub)}</div></div><span aria-hidden="true">›</span></button>`).join('')}
+  ${opts.map(o=>`<button class="altopt ${(cur?cur===o.key:o.rec)?'on':''}" role="radio" aria-checked="${!!(cur?cur===o.key:o.rec)}" onclick="pickAlt('${o.rec&&!cur?'':o.key}')"><div><b>${esc(o.label)}</b>${o.rec?' <span class="tag">오늘의 추천</span>':''}<div class="small muted">${esc(o.sub)}</div></div><i class="rdo" aria-hidden="true"></i></button>`).join('')}
   <div class="lbl" style="margin-top:18px">다른 목표로 보기</div>
-  ${GOALS.map(g=>`<button class="altopt ${(altOf()?.goal||st.me.goal)===g?'on':''}" onclick="pickGoal('${g}')"><div><b>${esc(g)}</b>${g===st.me.goal?' <span class="tag">내 목표</span>':''}</div><span aria-hidden="true">›</span></button>`).join('')}
+  ${GOALS.map(g=>`<button class="altopt ${(altOf()?.goal||st.me.goal)===g?'on':''}" role="radio" aria-checked="${(altOf()?.goal||st.me.goal)===g}" onclick="pickGoal('${g}')"><div><b>${esc(g)}</b>${g===st.me.goal?' <span class="tag">내 목표</span>':''}</div><i class="rdo" aria-hidden="true"></i></button>`).join('')}
   ${altOf()?`<button class="btn ghost" onclick="st.alt=null;st.altSheet=false;render()">원래 추천으로</button>`:''}</div></div>`};
 async function startRoutine(){const rec=curRec(),items=rec.items;if(!items.length)return;if(!confirmDiscard())return;
   if(rec.program&&!rec.program.started&&!rec.program.alt)await setPstart(today());   /* 처음 시작한 날이 1일차 */
