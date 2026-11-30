@@ -278,11 +278,11 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
   const L=(ex,date,sets)=>({id:ex+date,user_id:'u1',log_date:date,part:'가슴',exercise:ex,sets,feedback:'',note:'',is_pt:false,imported:false});
   const d=n=>addDays(today(),-n),out={};
   st.me.goal='근력·체력';st.logs=[L('벤치',d(3),[{w:40,r:10},{w:40,r:10},{w:40,r:10}])];out.mismatch=suggest('벤치');
-  st.logs=[L('벤치',d(3),[{w:60,r:6},{w:60,r:6},{w:60,r:6}])];out.up=suggest('벤치');
+  st.logs=[L('벤치',d(100),[{w:60,r:6},{w:60,r:6},{w:60,r:6}])];out.up=suggest('벤치');
   st.me.goal='다이어트';st.logs=[L('벤치',d(3),[{w:30,r:12},{w:30,r:12}])];out.reps=suggest('벤치');
   st.me.goal='재활·통증 관리';st.logs=[L('벤치',d(3),[{w:50,r:12},{w:50,r:12}])];out.rehab=suggest('벤치');
-  st.me.goal='근력·체력';st.logs=[0,3,6,9,12].map(n=>L('벤치',d(n),[{w:50,r:5}]));out.plateau=suggest('벤치');
-  st.logs=[0,3,6,9].map((n,i)=>L('벤치',d(n),[{w:50-2.5*i,r:5}]));out.noplateau=suggest('벤치');
+  st.me.goal='근력·체력';st.logs=[0,3,6,9,12].map(n=>L('벤치',d(n+100),[{w:50,r:5}]));out.plateau=suggest('벤치');
+  st.logs=[0,3,6,9].map((n,i)=>L('벤치',d(n+100),[{w:50-2.5*i,r:5}]));out.noplateau=suggest('벤치');
   st.me.goal='';out.fallback=goalScheme().reps.join('-');
   st.me.goal='근력·체력';const ws=weekStart(today());
   st.logs=[1,2,3,4].flatMap(k=>[0,1,2].map(i=>L('벤치',addDays(ws,-7*k+i),[{w:40,r:5}])));out.deload=deloadAdvice().need;
@@ -323,7 +323,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
   [[0,0],[1,1],[2,2],[3,3],[6,6],[7,0],[9,2],[10,3]].forEach(([n,e])=>{lsSet(PSTART_KEY(),addDays(today(),-n));o['n'+n]=phIndex()===e});lsSet(PSTART_KEY(),null);return o});
  check('041 시작일 기준 일차 계산(시작 전=1일차 미리보기, 8일째=다시 1일차)',cyc.none===0&&cyc.n0&&cyc.n1&&cyc.n2&&cyc.n3&&cyc.n6&&cyc.n7&&cyc.n9&&cyc.n10,JSON.stringify(cyc));
  const pg=await p.evaluate(()=>{const L=(ex,part,n,w,r,k)=>({id:ex+n+k,user_id:'u1',log_date:addDays(today(),-n),part,exercise:ex,sets:[{w,r},{w,r},{w,r},{w,r}],feedback:'',note:'',is_pt:false,imported:false});
-  st.me.goal='근력·체력';st.logs=[L('벤치프레스(플랫)','가슴',7,80,5,1),L('백 스쿼트','하체',6,100,5,2),L('원암 덤벨로우','등',7,30,12,3)];const r=recommend(0),m={};r.items.forEach(i=>m[i.ex]=i);
+  st.me.goal='근력·체력';st.logs=[L('벤치프레스(플랫)','가슴',107,80,5,1),L('백 스쿼트','하체',106,100,5,2),L('원암 덤벨로우','등',107,30,12,3)];const r=recommend(0),m={};r.items.forEach(i=>m[i.ex]=i);
   const sq=recommend(1).items.find(i=>i.ex==='백 스쿼트');return{bench:m['벤치프레스(플랫)'],squat:sq}});
  check('041 메인 리프트 이중 점진: 벤치 80kg×5(상한) 전 세트 → 82.5kg 3회, 하체 스쿼트 100kg → 105kg(+5)',pg.bench.w===82.5&&pg.bench.r===3&&pg.squat.w===105&&pg.squat.sets===4,JSON.stringify([pg.bench&&pg.bench.w,pg.squat&&pg.squat.w]));
  await p.evaluate(()=>{st.logs=[];render()});await p.click('.card.hl button:has-text("시작하기")');await p.waitForTimeout(300);
@@ -346,6 +346,22 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('043 기록 없는 바벨컬도 케이블 컬/덤벨 컬 기록으로 무게 추정(추정 표시)',wt.curl.w>0&&wt.curl.flag==='est',JSON.stringify(wt.curl));
  check('043 비슷한 운동 기록도 없으면 무게는 비움',wt.none.w==='',JSON.stringify(wt.none));
  await p.evaluate(()=>lsSet('mm-prog',null));
+ // 044 스트렝스는 자주 추천하지 않고, 한 뒤에는 점진 과부하로 바꿈
+ p=await open(b);await seed(p);
+ const rot=await p.evaluate(()=>{lsSet('mm-prog','phul');const L=(ex,part,n,w,r)=>({id:ex+n,user_id:'u1',log_date:addDays(today(),-n),part,exercise:ex,sets:[{w,r},{w,r},{w,r},{w,r}],feedback:'',note:'',is_pt:false,imported:false});
+  const o={};st.me.goal='근력·체력';st.me.gender='남성';
+  st.logs=[];const a=recommend(0);o.fresh=a.pick.label;o.freshBench=a.items[0];
+  st.logs=[L('벤치프레스(플랫)','가슴',7,80,5),L('오버그립 바벨로우','등',7,60,5),L('오버헤드프레스','어깨',7,40,5)];
+  const b=recommend(0);o.after=b.pick.label;o.bench=b.items[0];o.row=b.items[2];
+  st.logs=[L('벤치프레스(플랫)','가슴',100,80,5),L('오버그립 바벨로우','등',100,60,5),L('오버헤드프레스','어깨',100,40,5)];
+  const c=recommend(0);o.later=c.pick.label;o.laterBench=c.items[0];
+  lsSet('mm-prog',null);st.me.goal='근력·체력';st.logs=[L('백 스쿼트','하체',5,60,6)];o.plain=suggest('백 스쿼트');
+  st.logs=[L('백 스쿼트','하체',5,60,10),L('백 스쿼트','하체',20,60,6)];o.plainVol=suggest('백 스쿼트');return o});
+ check('044 처음에는 스트렝스(3~5회) 추천',rot.fresh==='1일차 상체 스트렝스'&&rot.freshBench.vol===false&&rot.freshBench.sets===4,JSON.stringify([rot.fresh,rot.freshBench.sets]));
+ check('044 스트렝스를 한 뒤(7일 전) 다음 추천은 점진 과부하(8~10회)로 바뀌고 스트렝스가 빠짐',rot.after==='1일차 상체 점진 과부하'&&rot.bench.vol===true&&rot.bench.r===8&&rot.bench.w>=65&&rot.bench.w<=72.5&&rot.bench.main===false,JSON.stringify([rot.after,rot.bench.r,rot.bench.w,rot.bench.vol]));
+ check('044 12주(84일)가 지나면 다시 스트렝스 제안',rot.later==='1일차 상체 스트렝스'&&rot.laterBench.vol===false,JSON.stringify([rot.later,rot.laterBench.vol]));
+ check('044 일반 추천(근력·체력 목표)도 스트렝스 직후에는 8~12회 점진 과부하(3세트)',rot.plain.vol===true&&rot.plain.sets===3&&rot.plain.r>=8,JSON.stringify([rot.plain.vol,rot.plain.sets,rot.plain.r,rot.plain.w]));
+ check('044 점진 과부하 구간에서도 이중 점진 적용(전 세트 목표 횟수 미달이면 같은 무게로 +1회)',rot.plainVol.vol===true&&rot.plainVol.r>=10,JSON.stringify([rot.plainVol.r,rot.plainVol.w]));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
