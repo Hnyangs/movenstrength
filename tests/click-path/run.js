@@ -391,6 +391,18 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.evaluate(()=>{st.me.goal='재활·통증 관리';st.logs=[];render()});await p.click('.card.hl button:has-text("시작하기")');await p.waitForTimeout(200);
  const hr=await p.evaluate(()=>({n:st.draft.items.length,hint:st.draft.items[0].hint,sets:st.draft.items[0].sets.length,w:st.draft.items[0].sets[0].w}));
  check('049 재활 추천으로 시작하면 블록 5개, 안내(통증 없는 범위), 2세트, 무게 비움',hr.n===5&&hr.hint.includes('통증')&&hr.sets===2&&hr.w==='',JSON.stringify(hr));
+ // 050 구글 시트 연동 카드
+ p=await openT(b);await p.click('nav >> text=회원');await p.waitForTimeout(150);
+ check('050 트레이너 회원 탭에 구글 시트 연동 카드(시트 하나 = 회원 한 명 안내)',(await p.locator('main').innerText()).includes('구글 시트 연동')&&(await p.locator('main').innerText()).includes('시트 하나 = 회원 한 명'));
+ await p.fill('#sl-id','https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit#gid=0');await p.click('main button:has-text("연동하기")');await p.waitForTimeout(250);
+ const sl=await p.evaluate(()=>__DB.sheet_links[0]);
+ check('050 주소에서 시트 ID를 뽑아 저장(기본 탭 운동 기록, 켜짐)',sl&&sl.sheet_id==='1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'&&sl.tab_name==='운동 기록'&&sl.enabled===true&&sl.member_id==='m1',JSON.stringify(sl));
+ check('050 연동 후 상태 표시(연동 중)와 끄기·해제 버튼',(await p.locator('main').innerText()).includes('연동 중')&&(await p.locator('main button:has-text("잠시 끄기")').count())===1);
+ await p.click('main button:has-text("잠시 끄기")');await p.waitForTimeout(200);
+ check('050 끄면 enabled=false',(await p.evaluate(()=>__DB.sheet_links[0].enabled))===false);
+ await p.fill('#sl-id','잘못된 값');await p.click('main button:has-text("저장하기") >> nth=-1').catch(()=>{});
+ p.once('dialog',d=>d.accept());await p.click('main button:has-text("연동 해제")');await p.waitForTimeout(250);
+ check('050 연동 해제하면 삭제됨',(await p.evaluate(()=>__DB.sheet_links.length))===0);
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);

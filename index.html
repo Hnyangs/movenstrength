@@ -281,6 +281,8 @@ select.input option,select.input optgroup{background:var(--bg);color:var(--t)}
 .card.hl .row.between .tag{white-space:nowrap;flex:0 0 auto}.card.hl .row.between h3{min-width:0;font-size:20px;line-height:1.25}
 
 h2.hlong{font-size:30px;line-height:1.2;letter-spacing:-.035em}
+
+.botmail{font-family:var(--mono);font-size:13px;word-break:break-all;background:var(--card2);padding:10px 12px;margin:6px 0 4px;border-radius:2px;user-select:all}
 </style>
 </head>
 <body>
@@ -300,8 +302,9 @@ const ENVS={
 const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
+const SHEET_BOT='';   /* 구글 시트 연동용 서비스 계정 이메일 (docs/sheet-sync-setup.md 로 만든 뒤 여기에 넣는다. 비밀 키가 아니라 공개 이메일) */
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-30.18';
+const BUILD='2026-12-01.1';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -527,6 +530,8 @@ async function loadData(){
     try{st.mlogs=await fetchAll(()=>sb.from('workout_logs').select('user_id,log_date').in('user_id',st.members.map(m=>m.id)).gte('log_date',from).order('log_date').order('id'))}catch(e){console.warn('mlogs',e)}}
   st.trainerPT.sort((a,b)=>(a.pt_date+(a.pt_time||'')).localeCompare(b.pt_date+(b.pt_time||'')));
   if(coaching()&&tid)st.pts=ok(await sb.from('pt_schedules').select('*').eq('member_id',tid).order('pt_date').order('pt_time'));
+  st.sheetLink=null;st.sheetOk=true;   /* 구글 시트 연동(migration_014): 선택한 회원(트레이너) 또는 내 것(회원) */
+  try{const sid=coaching()?tid:me.role==='member'?me.id:null;if(sid)st.sheetLink=ok(await sb.from('sheet_links').select('*').eq('member_id',sid).maybeSingle())}catch(e){st.sheetOk=false}
   st.mnote=null;
   if(coaching()&&tid){   /* 트레이너 노트: member_notes(회원 비공개), migration_005 전에는 profiles 컬럼 */
     try{st.mnote=ok(await sb.from('member_notes').select('*').eq('member_id',tid).eq('trainer_id',me.id).maybeSingle())||{notes:'',curriculum:''};st.notesTable=true}
@@ -1318,7 +1323,7 @@ function membersView(){
   ${s.former?`<div class="small muted" style="margin-top:10px">트레이너 연결이 해제된 회원이에요. 그동안의 수업(PT) 기록은 남아 있어 보고 수정·삭제할 수 있고, 새 수업·일정 등록과 인바디는 볼 수 없어요.</div><div style="margin-top:12px"><button class="btn ghost" style="margin-top:0" onclick="resetHF();st.histFrom='members';go('history')">${ico('history',18)} 수업 기록</button></div>`:`<div class="grid2" style="margin-top:12px"><button class="btn ghost" style="margin-top:0" onclick="resetHF();st.histFrom='members';go('history')">${ico('history',18)} 운동 기록</button><button class="btn ghost" style="margin-top:0" onclick="st.ibFrom='members';go('inbody')">${ico('inbody',18)} 인바디</button></div>
   <label class="lbl">회원 특징 · 트레이너만 보는 메모</label><textarea id="m-notes" class="input" placeholder="체형, 부상 이력, 성향 등">${esc(st.mnote?.notes)}</textarea>
   <label class="lbl">운동 방향 / 커리큘럼 · 트레이너만 보는 메모</label><textarea id="m-cur" class="input" placeholder="목표와 주차별 운동 방향">${esc(st.mnote?.curriculum)}</textarea>
-  <button class="btn primary" onclick="saveNotes()">저장하기</button>`}`:''}</div>`:noMember()}`;
+  <button class="btn primary" onclick="saveNotes()">저장하기</button>`}`:''}</div>${s&&!s.former?sheetCard():''}`:noMember()}`;
 }
 /* ===== 구글 시트 기록 가져오기 (회원코드로 매핑) ===== */
 function parseCSV(text){
@@ -1368,6 +1373,34 @@ const impCard=()=>{const I=st.imp;
   <label class="lbl">회원코드</label><input id="imp-code" class="input" style="font-family:var(--mono);text-transform:uppercase" value="${esc(I?.code??st.sel?.member_code??'')}" placeholder="예) M123456" oninput="st.imp&&(st.imp.code=this.value.trim().toUpperCase(),$('#imp-plan').innerHTML=impPlanHtml())">
   <label class="lbl">CSV 파일</label><input type="file" accept=".csv,text/csv" class="input" style="padding-top:12px" onchange="pickSheet(this)">
   ${I?`<div id="imp-plan">${impPlanHtml()}</div>`:''}</div>`};
+/* ===== 구글 시트 연동 (회원 한 명 = 시트 한 장, 5분마다 자동 동기화) ===== */
+const sheetIdOf=v=>{v=String(v||'').trim();const m=v.match(/\/d\/([a-zA-Z0-9_-]{10,})/);return m?m[1]:(/^[a-zA-Z0-9_-]{10,}$/.test(v)?v:'')};
+const ago=t=>{if(!t)return '아직 안 했어요';const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?'방금':m<60?m+'분 전':m<1440?Math.round(m/60)+'시간 전':Math.round(m/1440)+'일 전'};
+function sheetStatus(l,edit){
+  const st_=l.last_stats||{};
+  return `<div class="card"><div class="row between"><b>${l.enabled?'연동 중':'꺼짐'}</b><span class="small muted">마지막 동기화 ${ago(l.last_sync_at)}</span></div>
+  ${l.last_error?`<div class="small" style="color:var(--warn);margin-top:8px">${esc(l.last_error)}</div>`:l.last_sync_at?`<div class="small muted" style="margin-top:6px">가져옴 ${st_.insert||0} · 시트에 반영 ${(st_.append||0)+(st_.rowUpdate||0)} · 삭제 ${st_.del||0}</div>`:''}
+  ${edit?'':'<div class="small muted" style="margin-top:8px">내 기록은 몇 분 안에 담당 트레이너의 시트에 자동으로 반영돼요.</div>'}</div>`}
+function sheetCard(){
+  if(!st.sheetOk)return '';
+  const l=st.sheetLink,s=st.sel;
+  return `<div class="card"><h3>구글 시트 연동</h3>
+  <div class="small muted">${esc(s.name)} 회원의 시트와 5분마다 자동으로 맞춰요. 믓에서 쓴 기록은 시트로, 시트에 쓴 PT 기록은 믓으로 들어와요. 시트 하나 = 회원 한 명이에요.</div>
+  <div class="small" style="margin-top:10px">시트를 아래 이메일에 <b>편집자</b>로 공유해 주세요</div>
+  <div class="botmail">${SHEET_BOT?esc(SHEET_BOT):'운영자 설정이 필요해요 (서비스 계정 이메일 미등록)'}</div>
+  <label class="lbl" for="sl-id">시트 주소 또는 ID</label><input id="sl-id" class="input" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(l?.sheet_id||'')}" autocomplete="off" spellcheck="false">
+  <label class="lbl" for="sl-tab">탭 이름</label><input id="sl-tab" class="input" value="${esc(l?.tab_name||'운동 기록')}" autocomplete="off">
+  <button class="btn primary" onclick="saveSheetLink()">${l?'저장하기':'연동하기'}</button>
+  ${l?sheetStatus(l,true)+`<div class="row" style="margin-top:8px"><button class="btn sm" onclick="toggleSheetLink()">${l.enabled?'잠시 끄기':'다시 켜기'}</button><button class="btn sm danger" onclick="removeSheetLink()">연동 해제</button></div>`:''}</div>`}
+function saveSheetLink(){return run(async()=>{
+  const id=sheetIdOf($('#sl-id').value),tab=$('#sl-tab').value.trim();
+  if(!id)return invalid('#sl-id','구글 시트 주소(또는 ID)를 확인해 주세요');
+  if(!tab)return invalid('#sl-tab','탭 이름을 입력해 주세요');
+  ok(await sb.from('sheet_links').upsert({member_id:st.sel.id,sheet_id:id,tab_name:tab,enabled:true,last_error:null},{onConflict:'member_id'}));
+  await loadData();render();toast('연동을 저장했어요. 몇 분 안에 첫 동기화가 돼요');
+})}
+function toggleSheetLink(){return run(async()=>{ok(await sb.from('sheet_links').update({enabled:!st.sheetLink.enabled}).eq('member_id',st.sel.id));await loadData();render()})}
+function removeSheetLink(){if(!confirm('구글 시트 연동을 해제할까요? 이미 맞춘 기록은 그대로 남아요.'))return;run(async()=>{ok(await sb.from('sheet_links').delete().eq('member_id',st.sel.id));await loadData();render();toast('연동을 해제했어요')})}
 function impPlanHtml(){const I=st.imp,plan=impPlan(),ok_=plan.filter(p=>p.m),bad=plan.filter(p=>!p.m),n=ok_.reduce((a,p)=>a+p.n,0);
   return `<div class="fb" style="margin-top:12px"><b>${esc(I.name)}</b> · 기록 ${I.recs.length}건${I.skipped?` (횟수 없는 ${I.skipped}줄 제외)`:''}
   ${ok_.map(p=>`<div style="margin-top:6px">${esc(p.m.name)} <span class="tag">${esc(p.m.member_code)}</span> ${p.n}건 <span class="small muted">${p.from} ~ ${p.to}</span></div>`).join('')}
@@ -1582,6 +1615,7 @@ function myView(){
   ${tr?`<div class="card"><div class="small muted">내 트레이너 코드</div><div class="code">${st.myCode===null?'…':esc(st.myCode)||'----'}</div><div class="small muted">회원에게 이 4자리 코드를 알려주면 회원이 마이 탭에서 입력해 직접 연결돼요.</div>${st.myCode?'<button class="btn ghost" onclick="copyCode()">코드 복사</button>':''}</div>`
    :st.myTrainer?trainerCard(st.myTrainer)
    :`<div class="card"><h3>트레이너님께 받은 코드를 입력해주세요</h3><input id="tcode" class="input code-in" inputmode="numeric" maxlength="4" placeholder="0000"><div class="small muted" style="margin-top:8px">공유받은 트레이너의 코드번호를 입력하면 자동으로 연결돼요.</div><button class="btn primary" onclick="linkTrainer()">연결하기</button></div>`}
+  ${!tr&&st.sheetLink?`<h3 class="sec">구글 시트</h3>${sheetStatus(st.sheetLink,false)}`:''}
   <div style="text-align:center;margin-top:24px"><button class="tiny" onclick="logout()">로그아웃</button></div>${legalLinks()}`;
 }
 /* 등급 아이콘: 2px 라인 (스타터 새싹 · 루티너 달력 체크 · 빌더 덤벨 · 마스터 메달 · 믓쟁이 왕관) */
