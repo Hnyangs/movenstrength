@@ -70,7 +70,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  const names=async()=>(await p.locator('#ex-res-0 .exr b').allInnerTexts()).filter(x=>!x.startsWith('+'));
  const allN=await names();await part(p,0,'가슴');const chestN=await names();await part(p,0,'어깨');const shN=await names();await part(p,0,'어깨');const againN=await names();
  check('008 부위를 안 고르면 전체에서 검색',allN.includes('벤치프레스')&&allN.includes('숄더 프레스'),JSON.stringify(allN));
- check('008 부위를 고르면 그 부위 운동만 검색',chestN.includes('벤치프레스')&&!chestN.includes('숄더 프레스')&&shN.join()==='숄더 프레스',JSON.stringify([chestN,shN]));
+ check('008 검색은 부위를 골라도 전체 운동에서 찾음(부위는 운동 드롭다운용)',chestN.includes('벤치프레스')&&chestN.includes('숄더 프레스')&&shN.includes('벤치프레스')&&shN.includes('숄더 프레스'),JSON.stringify([chestN,shN]));
  check('008 선택한 부위를 다시 누르면 전체 부위로 돌아감',againN.includes('벤치프레스')&&againN.includes('숄더 프레스'),JSON.stringify(againN));
  await p.fill('#ex-q-0','');await p.waitForTimeout(60);await part(p,0,'하체');
  const opts=(await p.locator('#ex-sel-0 option').allInnerTexts()).slice(1);
@@ -289,7 +289,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
   st.logs=[2,3,4].flatMap(k=>[0,1,2].map(i=>L('벤치',addDays(ws,-7*k+i),[{w:40,r:5}])));out.nodeload=deloadAdvice().need;
   st.me.goal='근력·체력';st.logs=[L('벤치',d(3),[{w:60,r:6}])];startEx('가슴','벤치');out.sets=st.draft.items[0].sets.length;
   return out});
- check('039 목표(근력)와 지난 횟수가 안 맞으면 추정 1RM으로 조정: 40kg×10 → 5회 45kg',eng.mismatch.w===45&&eng.mismatch.r===5&&eng.mismatch.sets>=3,JSON.stringify(eng.mismatch));
+ check('039 목표(근력)와 지난 횟수가 안 맞으면 추정 1RM과 여유(RIR 2)로 조정: 40kg×10 → 4회 45kg',eng.mismatch.w===45&&eng.mismatch.r===4&&eng.mismatch.sets>=3,JSON.stringify(eng.mismatch));
  check('039 근력: 전 세트 6회 달성 → 62.5kg 증량, 4회부터',eng.up.w===62.5&&eng.up.r===4,JSON.stringify(eng.up));
  check('039 다이어트: 12~15회 범위 안이면 같은 무게로 13회',eng.reps.w===30&&eng.reps.r===13,JSON.stringify(eng.reps));
  check('039 재활·통증: 증량폭은 1kg 이하, 세트는 적게',eng.rehab.sets===2&&eng.rehab.r>=10,JSON.stringify(eng.rehab));
@@ -334,6 +334,18 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await open(b);await seed(p);await p.click('nav >> text=기록');await p.fill('#ex-q-0','스쿼');await p.waitForTimeout(150);
  const ord=await p.evaluate(()=>{const q=document.getElementById('ex-q-0').getBoundingClientRect().bottom,r=document.getElementById('ex-res-0').getBoundingClientRect().top,c=document.getElementById('ex-part-0').getBoundingClientRect().top;return{q,r,c}});
  check('042 운동 검색 결과가 검색창 바로 아래(부위 버튼보다 위)에 나옴',ord.r>=ord.q-1&&ord.r<ord.c&&ord.r-ord.q<40,JSON.stringify(ord));
+ // 043 중량 추정: 고반복 기록 → 고중량 시작 무게(RIR), 여성 상체 보정, 비슷한 운동 기록으로 추정
+ p=await open(b);await seed(p);
+ const wt=await p.evaluate(()=>{lsSet('mm-prog','phul');const L=(ex,part,w,r,n=3)=>({id:ex+w+n,user_id:'u1',log_date:addDays(today(),-n),part,exercise:ex,sets:[{w,r},{w,r},{w,r}],feedback:'',note:'',is_pt:false,imported:false});
+  const o={};st.me.goal='근력·체력';st.me.gender='여성';
+  st.logs=[L('벤치프레스(플랫)','가슴',40,15),L('백 스쿼트','하체',50,12),L('컨벤셔널 데드리프트','하체',60,15),L('케이블 컬','이두',20,10),L('덤벨 컬','이두',8,10)];
+  const r0=recommend(0),r1=recommend(1),m={};[...r0.items,...r1.items].forEach(i=>m[i.ex]=i);
+  o.bench=m['벤치프레스(플랫)'];o.squat=m['백 스쿼트'];o.dead=m['컨벤셔널 데드리프트'];o.curl=m['바벨컬'];
+  st.me.gender='남성';o.bench2=recommend(0).items[0];st.logs=[];o.none=recommend(0).items.find(i=>i.ex==='바벨컬');return o});
+ check('043 벤치 40kg×15 → 스트렝스 첫 처방 45kg(4~6회, 여성 보정) · 스쿼트 50kg×12 → 55~57.5kg · 데드 60kg×15 → 65~70kg대',wt.bench.w===45&&wt.bench.r===4&&wt.squat.w>=55&&wt.squat.w<=57.5&&wt.dead.w>=65&&wt.dead.w<=72.5,JSON.stringify([wt.bench.w,wt.bench.r,wt.squat.w,wt.dead.w]));
+ check('043 기록 없는 바벨컬도 케이블 컬/덤벨 컬 기록으로 무게 추정(추정 표시)',wt.curl.w>0&&wt.curl.flag==='est',JSON.stringify(wt.curl));
+ check('043 비슷한 운동 기록도 없으면 무게는 비움',wt.none.w==='',JSON.stringify(wt.none));
+ await p.evaluate(()=>lsSet('mm-prog',null));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
