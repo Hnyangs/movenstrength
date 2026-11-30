@@ -380,6 +380,10 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('047 날씨 문구는 봄·가을(3~5·9~11월)에만 나옴',!hk.sum.includes('날씨'),hk.sum);
  const allPools=await p.evaluate(()=>Object.values(HEAD).flat());
  check('047 문구가 여러 개(30개 이상)이고 마동곰풍 유머·승자·근손실 문구가 포함',allPools.length>=30&&allPools.some(x=>x.includes('승자'))&&allPools.some(x=>x.includes('근손실'))&&allPools.some(x=>x.includes('우울할 땐'))&&allPools.some(x=>x.includes('중독')),String(allPools.length));
+ // 048 다른 추천 시트: › 표시 없이 선택 표시(라디오)만
+ p=await open(b);await seed(p);await p.evaluate(()=>{lsSet('mm-prog','phul');st.alt=null;st.logs=[];render()});await p.click('text=다른 추천 보기');await p.waitForTimeout(120);
+ check('048 다른 추천 시트에 › 표시가 없고 선택 표시(라디오)가 있음',!(await p.locator('.sheet').innerText()).includes('›')&&(await p.locator('.sheet .altopt .rdo').count())===9&&(await p.locator('.sheet .altopt[aria-checked=true]').count())===2);
+ await p.evaluate(()=>lsSet('mm-prog',null));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
