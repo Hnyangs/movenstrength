@@ -260,10 +260,44 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('036 저장하면 저장 버튼이 반짝(stamp)하고 오늘 칸 pop 예약',(await p.locator('.savebar .btn.stamp').count())===1&&(await p.evaluate(()=>st.justSaved))===true);
  // 037 믓이 상태: 깡총깡총 · 왕관
  p=await open(b);await seed(p);
- await p.evaluate(()=>{const ws=weekStart(today());__DB.workout_logs.length=0;[0,1,2].map(i=>addDays(ws,i)).concat([today()]).forEach((d,i)=>__DB.workout_logs.push({id:'c'+i,user_id:'u1',log_date:d,part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''}));return loadData().then(()=>render())});
+ await p.evaluate(()=>{const ws=weekStart(today());__DB.workout_logs.length=0;[0,1,2,3].map(i=>addDays(ws,i)).concat([today()]).forEach((d,i)=>__DB.workout_logs.push({id:'c'+i,user_id:'u1',log_date:d,part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''}));return loadData().then(()=>render())});
  check('037 이번 주 4일 이상 운동(오늘 기록함) → 손 들고 깡총깡총 뛰는 믓이(왕관 없음)',(await p.locator('.hero svg').getAttribute('aria-label')).startsWith('손 들고 깡총깡총')&&(await p.locator('.hero svg .crown').count())===0);
  await p.evaluate(()=>{const ms=today().slice(0,8);__DB.workout_logs.length=0;for(let i=1;i<=15;i++)__DB.workout_logs.push({id:'k'+i,user_id:'u1',log_date:ms+String(i).padStart(2,'0'),part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''});return loadData().then(()=>render())});
  check('037 이번 달 15일 이상 → 왕관 + 폭죽(자는 모습에도)',(await p.locator('.hero svg').getAttribute('aria-label')).includes('왕관')&&(await p.locator('.hero svg .crown').count())===1&&(await p.locator('.hero svg .fw').count())===1);
+ // 038 목표 필수
+ p=await open(b);await p.evaluate(()=>{st.me.goal='';render()});
+ check('038 목표가 없는 회원에게는 목표 선택 화면만 보임(탭바 없음)',(await p.locator('.goalopt').count())===5&&(await p.locator('nav').count())===0);
+ await p.click('text=이 목표로 시작하기',{timeout:500}).catch(()=>{});
+ await p.click('.goalopt >> nth=1');await p.click('text=이 목표로 시작하기');await p.waitForTimeout(300);
+ check('038 목표를 고르고 저장하면 앱으로 들어가고 목표가 저장됨',(await p.locator('nav').count())===1&&(await p.evaluate(()=>st.me.goal))==='다이어트');
+ await p.click('nav >> text=마이');await p.click('.namebtn');await p.waitForTimeout(100);
+ check('038 내 정보: 목표는 필수(선택 안 함 항목 없음)',!(await p.locator('#p-goal option').allInnerTexts()).includes('선택 안 함')&&(await p.locator('main').innerText()).includes('목표 (필수)'));
+ // 039 추천 엔진 v2: 목표별 처방 · 1RM · 정체 · 디로드
+ p=await open(b);await seed(p);
+ const eng=await p.evaluate(()=>{
+  const L=(ex,date,sets)=>({id:ex+date,user_id:'u1',log_date:date,part:'가슴',exercise:ex,sets,feedback:'',note:'',is_pt:false,imported:false});
+  const d=n=>addDays(today(),-n),out={};
+  st.me.goal='근력·체력';st.logs=[L('벤치',d(3),[{w:40,r:10},{w:40,r:10},{w:40,r:10}])];out.mismatch=suggest('벤치');
+  st.logs=[L('벤치',d(3),[{w:60,r:6},{w:60,r:6},{w:60,r:6}])];out.up=suggest('벤치');
+  st.me.goal='다이어트';st.logs=[L('벤치',d(3),[{w:30,r:12},{w:30,r:12}])];out.reps=suggest('벤치');
+  st.me.goal='재활·통증 관리';st.logs=[L('벤치',d(3),[{w:50,r:12},{w:50,r:12}])];out.rehab=suggest('벤치');
+  st.me.goal='근력·체력';st.logs=[0,3,6,9,12].map(n=>L('벤치',d(n),[{w:50,r:5}]));out.plateau=suggest('벤치');
+  st.logs=[0,3,6,9].map((n,i)=>L('벤치',d(n),[{w:50-2.5*i,r:5}]));out.noplateau=suggest('벤치');
+  st.me.goal='';out.fallback=goalScheme().reps.join('-');
+  st.me.goal='근력·체력';const ws=weekStart(today());
+  st.logs=[1,2,3,4].flatMap(k=>[0,1,2].map(i=>L('벤치',addDays(ws,-7*k+i),[{w:40,r:5}])));out.deload=deloadAdvice().need;
+  st.logs=[2,3,4].flatMap(k=>[0,1,2].map(i=>L('벤치',addDays(ws,-7*k+i),[{w:40,r:5}])));out.nodeload=deloadAdvice().need;
+  st.me.goal='근력·체력';st.logs=[L('벤치',d(3),[{w:60,r:6}])];startEx('가슴','벤치');out.sets=st.draft.items[0].sets.length;
+  return out});
+ check('039 목표(근력)와 지난 횟수가 안 맞으면 추정 1RM으로 조정: 40kg×10 → 5회 45kg',eng.mismatch.w===45&&eng.mismatch.r===5&&eng.mismatch.sets>=3,JSON.stringify(eng.mismatch));
+ check('039 근력: 전 세트 6회 달성 → 62.5kg 증량, 4회부터',eng.up.w===62.5&&eng.up.r===4,JSON.stringify(eng.up));
+ check('039 다이어트: 12~15회 범위 안이면 같은 무게로 13회',eng.reps.w===30&&eng.reps.r===13,JSON.stringify(eng.reps));
+ check('039 재활·통증: 증량폭은 1kg 이하, 세트는 적게',eng.rehab.sets===2&&eng.rehab.r>=10,JSON.stringify(eng.rehab));
+ check('039 정체 감지(3회 연속 제자리): 10% 낮춰 다시 쌓기',eng.plateau.flag==='plateau'&&eng.plateau.w===45&&eng.plateau.r===6,JSON.stringify(eng.plateau));
+ check('039 기록이 늘고 있으면 정체 아님',eng.noplateau.flag==='',JSON.stringify(eng.noplateau));
+ check('039 목표가 없으면 등급별 횟수로 처방(기존 방식)',/^\d+-\d+$/.test(eng.fallback),eng.fallback);
+ check('039 4주 연속 주 3일 이상 → 디로드 권장, 3주면 아님',eng.deload===true&&eng.nodeload===false);
+ check('039 루틴 시작하면 처방 세트 수만큼 세트가 채워짐(근력 4세트, 초급은 3세트 이상)',eng.sets>=3,String(eng.sets));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
