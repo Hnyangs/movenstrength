@@ -298,6 +298,18 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('039 목표가 없으면 등급별 횟수로 처방(기존 방식)',/^\d+-\d+$/.test(eng.fallback),eng.fallback);
  check('039 4주 연속 주 3일 이상 → 디로드 권장, 3주면 아님',eng.deload===true&&eng.nodeload===false);
  check('039 루틴 시작하면 처방 세트 수만큼 세트가 채워짐(근력 4세트, 초급은 3세트 이상)',eng.sets>=3,String(eng.sets));
+ // 040 추천 루틴: 전체 운동을 블록으로, 무게·횟수 자동 채움, 표시만(건너뛰기/종료 없음)
+ p=await open(b);await seed(p);
+ await p.evaluate(()=>{st.me.goal='근력·체력';const L=(ex,part,n,w,r)=>({id:ex+n,user_id:'u1',log_date:addDays(today(),-n),part,exercise:ex,sets:[{w,r},{w,r}],feedback:'',note:'',is_pt:false,imported:false});
+  st.logs=[L('스쿼트','하체',6,60,6),L('레그 프레스','하체',6,100,6),L('런지','하체',6,30,6),L('레그 컬','하체',6,40,6),L('벤치프레스','가슴',1,40,10)];st.exercises['하체']=['스쿼트','레그 프레스','런지','레그 컬','레그 익스텐션'];render()});
+ const rc=await p.evaluate(()=>{const r=recommend();return{n:r.items.length,label:r.pick.label}});
+ check('040 추천 운동이 3~4개',rc.n>=3&&rc.n<=4,JSON.stringify(rc));
+ check('040 홈 추천 카드에는 운동별 기록 버튼이 없고 시작하기 버튼 하나뿐',(await p.locator('.card.hl .item .btn').count())===0&&(await p.locator('.card.hl button:has-text("추천 운동으로 시작하기")').count())===1);
+ await p.click('.card.hl button:has-text("추천 운동으로 시작하기")');await p.waitForTimeout(150);
+ const bl=await p.evaluate(()=>st.draft.items.map(i=>({ex:i.exercise,n:i.sets.length,w:i.sets[0].w,r:i.sets[0].r})));
+ check('040 시작하면 추천 운동이 전부 01·02·03… 블록으로 반영',bl.length===rc.n&&(await p.locator('.bn').allInnerTexts()).join()===[...Array(rc.n)].map((_,i)=>'0'+(i+1)).join(),JSON.stringify(bl));
+ check('040 세트마다 추천 무게·횟수가 자동으로 채워짐(처방 세트 수)',bl.every(x=>x.n>=3&&x.w!==''&&+x.r>0),JSON.stringify(bl));
+ check('040 추천 루틴 표시만 있고 건너뛰기·종료 버튼은 없음',(await p.locator('.routinetag').innerText()).includes('추천 루틴')&&!(await p.locator('main').innerText()).includes('건너뛰기')&&!(await p.locator('main').innerText()).includes('종료'));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
