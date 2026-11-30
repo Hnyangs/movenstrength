@@ -294,7 +294,7 @@ const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-11-30.9';
+const BUILD='2026-11-30.11';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -684,15 +684,21 @@ function phulPick(idx=phIndex()){
   if(!key)for(let i=1;i<=7;i++){const j=(idx+i)%7;if(PH_CYCLE[j]){key=PH_CYCLE[j];ahead=i;at=j;break}}
   return{key,...PHUL[key],restDay:ahead>0,dayNo:at+1,today:idx+1,started:!!pstart()}}
 const resolveEx=(sp)=>{const have=new Set([...(st.exercises[sp.part]||[]),...st.logs.map(l=>l.exercise)]);return sp.names.find(n=>have.has(n))||sp.names[0]};
+/* 스트렝스(저반복 고중량)는 자주 하는 훈련이 아니다: 최근 STRENGTH_GAP일 안에 그 운동을 6회 이하로 했다면 다음 추천에서는 빼고,
+   중량·횟수를 조금씩 올리는 점진 과부하(8~10회, 스트렝스 범위가 아닌 근비대 범위)로 바꾼다. 그 기간이 지나면 다시 스트렝스를 제안 */
+const STRENGTH_GAP=84;
+const strengthDone=ex=>{const lim=addDays(today(),-STRENGTH_GAP);return st.logs.some(l=>l.exercise===ex&&l.log_date>=lim&&(l.sets||[]).some(x=>+x.w>0&&+x.r>0&&+x.r<=6))};
 function suggest(ex,spec){
+  let vol=false;
+  if((spec?spec.reps[1]<=6:st.me?.goal==='근력·체력')&&strengthDone(ex)){vol=true;spec=spec?{...spec,reps:[8,10],sets:Math.max(3,spec.sets-1),rpe:'8',rest:'2~3분'}:{reps:[8,12],sets:3,rest:'1~2분'}}
   const pl=planLevel(),sc=spec?{reps:spec.reps,sets:spec.sets,rest:spec.rest}:goalScheme(),[rmin,rmax]=sc.reps,sets=spec?spec.sets:Math.max(2,sc.sets-(pl==='초급'?1:0));
   const rr=rmin===rmax?`${rmin}`:`${rmin}~${rmax}`,scheme=`${sets}세트 × ${rr}회 · ${spec?'휴식 '+sc.rest:sc.rest}`;
-  const base={sets,scheme,flag:''},ses=sessionsOf(ex),last=lastRec(ex);
+  const base={sets,scheme,flag:'',vol},ses=sessionsOf(ex),last=lastRec(ex);
   if(!last||!ses.length){
     const rel=spec?relatedE1(ex):null;
     if(rel){const r=rmin,w=rebase(rel.e1,r,spec);return{...base,text:`${rel.from} 기록으로 추정한 무게예요`,w,r,why:`${rel.from} 기록으로 추정`,target:`${w}kg × ${r}회`,flag:'est'}}
     return{...base,text:'첫 기록이에요! 가벼운 무게로 자세부터 잡아요',w:'',r:rmax,why:'처음이에요 · 가볍게 자세부터',target:`${rmax}회`}}
-  const top=ses[0],step=spec?spec.inc:(sc.cautious?1:(top.w>=40?2.5:1)),lastSets=last.sets||[],allMax=lastSets.length>0&&lastSets.every(x=>+x.r>=rmax);
+  const top=ses[0],step=(spec&&spec.inc)||(sc.cautious?1:(top.w>=40?2.5:1)),lastSets=last.sets||[],allMax=lastSets.length>0&&lastSets.every(x=>+x.r>=rmax);
   const head=`지난번 ${top.w}kg×${top.r}회`+(top.w>0?` · 추정 1RM ${Math.round(top.e1)}kg`:'');
   let w=top.w,r=top.r,msg,why,flag='';
   if(plateauOf(ses)){
@@ -716,7 +722,10 @@ function recommend(idx){
     const UP=['가슴','등','어깨','이두','삼두'],fem=st.me?.gender==='여성';
     /* 여성 상체: 증량폭을 작게(1.25kg), 메인 리프트는 4~6회 범위 */
     const adj=sp=>fem&&UP.includes(sp.part)?{...sp,inc:Math.min(sp.inc,1.25),reps:sp.main&&sp.reps[0]===3?[4,6]:sp.reps}:sp;
-    items=ph.ex.map(sp0=>{const sp=adj(sp0),ex=resolveEx(sp);return{part:sp.part,ex,...suggest(ex,sp),rpe:sp.rpe||'',rest:sp.rest,main:!!sp.main,ss:!!sp.ss}});
+    items=ph.ex.map(sp0=>{const sp=adj(sp0),ex=resolveEx(sp),g=suggest(ex,sp);return{part:sp.part,ex,...g,rpe:g.vol?'8':(sp.rpe||''),rest:g.vol?'2~3분':sp.rest,main:!!sp.main&&!g.vol,ss:!!sp.ss}});
+    /* 스트렝스 운동이 전부 점진 과부하로 바뀌었다면 세션 이름도 바꾼다 */
+    const nStr=ph.ex.filter(sp=>sp.reps[1]<=6).length;if(nStr&&items.filter(i=>i.vol).length===nStr)ph.label=ph.label.replace('스트렝스','점진 과부하');
+    pick.label=ph.restDay?`다음 세션 · ${ph.dayNo}일차 ${ph.label}`:`${ph.dayNo}일차 ${ph.label}`;
   }else{
     let plan=PLANS[pl];
     if(pl==='초급'&&!st.logs.length)plan=[{label:'전신',parts:['하체','가슴','등']}];
@@ -889,7 +898,7 @@ function homeView(){
   ${r.warns.map(l=>`<div class="card warn">직전 피드백에 통증/부상 언급이 있어요 (${esc(l.exercise)}): “${esc(l.feedback)}”<br>무리하지 말고 무게를 낮추거나 해당 부위를 쉬어가세요.</div>`).join('')}
   <div class="card hl"><div class="row between"><h3 style="margin:0">${r.program&&r.program.restDay?esc(r.pick.label):'오늘의 추천 · '+esc(r.pick.label)}</h3><span class="tag">${r.program&&r.program.restDay?'오늘은 휴식 권장':esc(st.me?.goal||levelName(r.level))}</span></div>
   ${r.deload?`<div class="small" style="margin:10px 0 0"><b>디로드 주</b> · 중량 −12% · 세트 절반</div>`:''}
-  ${r.items.length&&!r.program?`<div class="recsum">${r.items[0].sets}세트 · 휴식 ${esc(r.scheme.rest.replace('세트 사이 ',''))}</div>`:''}
+  ${r.items.length&&!r.program?`<div class="recsum">${r.items.some(i=>i.vol)?'점진 과부하 · ':''}${r.items[0].sets}세트 · 휴식 ${esc(r.scheme.rest.replace('세트 사이 ',''))}</div>`:''}
   ${r.items.map(i=>`<div class="rec"><div class="rl"><b>${esc(i.ex)}</b> <span class="tag">${esc(partLabel(i.part))}</span>${i.flag==='plateau'?' <span class="tag">정체</span>':''}</div><div class="rt">${esc(i.target||'')}<small>${i.sets}세트</small></div></div>`).join('')}
   ${r.items.length?`<button class="btn primary" onclick="startRoutine()">${r.program&&r.program.restDay?'쉬는 날이지만 시작하기':'추천 운동으로 시작하기'} (${r.items.length}개)</button>`:''}
   ${r.program&&r.program.started?`<div style="text-align:center"><button class="tiny" onclick="restartProgram()">오늘부터 1일차로 다시 시작</button></div>`:''}</div>`;
@@ -927,7 +936,7 @@ function loadItem(it){
 /* 추천 운동으로 시작하기: 추천된 운동 전부를 01·02·03… 블록으로 기록 화면에 채운다 (세트 수·무게·횟수 처방대로) */
 async function startRoutine(){const rec=recommend(),items=rec.items;if(!items.length)return;if(!confirmDiscard())return;
   if(rec.program&&!rec.program.started)await setPstart(today());   /* 처음 시작한 날이 1일차 */
-  const d=newDraft();d.items=items.map(it=>({...newItem(),part:it.part,exercise:it.ex,choosing:false,hint:[it.main?'메인 리프트':it.ss?'슈퍼세트':'',it.rpe?'RPE '+it.rpe:'',it.rest?'휴식 '+it.rest:'',it.main?'워밍업 50%×5 → 70%×3 → 80%×1~2':'',it.flag==='est'?'비슷한 운동 기록으로 추정한 무게':''].filter(Boolean).join(' · '),sets:Array.from({length:Math.max(1,it.sets||1)},()=>({w:+it.w>0?it.w:'',r:it.r}))}));
+  const d=newDraft();d.items=items.map(it=>({...newItem(),part:it.part,exercise:it.ex,choosing:false,hint:[it.main?'메인 리프트':it.ss?'슈퍼세트':it.vol?'점진 과부하':'',it.rpe?'RPE '+it.rpe:'',it.rest?'휴식 '+it.rest:'',it.main?'워밍업 50%×5 → 70%×3 → 80%×1~2':'',it.flag==='est'?'비슷한 운동 기록으로 추정한 무게':''].filter(Boolean).join(' · '),sets:Array.from({length:Math.max(1,it.sets||1)},()=>({w:+it.w>0?it.w:'',r:it.r}))}));
   st.draft=d;st.routine={label:rec.pick.label,goal:rec.program?'파워빌딩':(st.me?.goal||''),n:items.length};st.tab='record';render();window.scrollTo(0,0)}
 const routineBar=()=>{const R=st.routine;if(!R||coaching()||st.draft.id)return '';
   return `<div class="routinetag"><span class="tag">추천 루틴</span><span class="small muted">${esc(R.label)}${R.goal?' · '+esc(R.goal):''} · 운동 ${R.n}개</span></div>`}
@@ -953,14 +962,20 @@ function blockHtml(it,k,d){
     ${it.choosing?chooserHtml(it,k):setRows(it,k,d)}</section>`;
 }
 /* 운동 고르기: 검색이 맨 위, 그 아래 부위 드롭다운. 부위를 고르면 그 부위 안에서만, 안 고르면 전체에서 찾는다 */
+/* 운동 고르기: [운동 검색 | 부위별 선택] 중 하나만 보여 준다. 마지막에 쓴 방식을 기억(mm-exmode), 처음에는 검색 */
+const exMode=()=>lsGet('mm-exmode')==='pick'?'pick':'search';
+function setExMode(k,m){lsSet('mm-exmode',m);const it=item(k);it.q='';it.part='';it.askPart=false;it.lim=8;render()}
 function chooserHtml(it,k){
-  const parts=[...PARTS,...Object.keys(st.exercises).filter(x=>!PARTS.includes(x))];
-  return `<label class="lbl" for="ex-q-${k}">운동 검색</label>
-  <input id="ex-q-${k}" class="input" type="search" placeholder="운동 이름으로 검색 (예: 벤치)…" value="${esc(it.q)}" oninput="exSearch(${k},this.value)" autocomplete="off" spellcheck="false">
+  const parts=[...PARTS,...Object.keys(st.exercises).filter(x=>!PARTS.includes(x))],m=exMode();
+  const chips=`<div id="ex-part-${k}" class="chipscroll" role="group" aria-label="부위">${parts.map(x=>`<button class="chip ${it.part===x?'on':''}" aria-pressed="${it.part===x}" data-p="${esc(x)}" onclick="setPart(${k},this.dataset.p)">${esc(partLabel(x))}</button>`).join('')}</div>`;
+  const seg=`<div class="seg exseg" role="tablist" aria-label="운동 고르는 방법"><button role="tab" aria-selected="${m==='search'}" class="${m==='search'?'on':''}" onclick="setExMode(${k},'search')">운동 검색</button><button role="tab" aria-selected="${m==='pick'}" class="${m==='pick'?'on':''}" onclick="setExMode(${k},'pick')">부위별 선택</button></div>`;
+  const body=m==='search'
+    ?`<input id="ex-q-${k}" class="input" type="search" aria-label="운동 이름 검색" placeholder="운동 이름으로 검색 (예: 벤치)…" value="${esc(it.q)}" oninput="exSearch(${k},this.value)" autocomplete="off" spellcheck="false">
   <div id="ex-res-${k}" class="res">${resultsHtml(k)}</div>
-  <div class="lbl" id="ex-part-lbl-${k}">부위</div>
-  <div id="ex-part-${k}" class="chipscroll" role="group" aria-labelledby="ex-part-lbl-${k}">${parts.map(x=>`<button class="chip ${it.part===x?'on':''}" aria-pressed="${it.part===x}" data-p="${esc(x)}" onclick="setPart(${k},this.dataset.p)">${esc(partLabel(x))}</button>`).join('')}</div>
-  ${it.part?`<label class="lbl" for="ex-sel-${k}">운동</label><select id="ex-sel-${k}" class="input" onchange="exSel(${k},this.value)"><option value="">운동을 선택하세요</option>${allEx().filter(e=>e.part===it.part).map((e,i)=>`<option value="${i}">${esc(e.name)}</option>`).join('')}</select><div class="small muted" style="margin-top:6px">목록에 없으면 위 검색창에 이름을 입력해 직접 추가하세요</div>`:''}
+  ${it.askPart?`<div class="lbl">“${esc((it.q||'').trim())}”은(는) 어떤 부위인가요?</div>${chips}`:''}`
+    :`<div class="lbl" id="ex-part-lbl-${k}">부위</div>${chips}
+  ${it.part?`<label class="lbl" for="ex-sel-${k}">운동</label><select id="ex-sel-${k}" class="input" onchange="exSel(${k},this.value)"><option value="">운동을 선택하세요</option>${allEx().filter(e=>e.part===it.part).map((e,i)=>`<option value="${i}">${esc(e.name)}</option>`).join('')}</select>`:''}`;
+  return `${seg}\n  ${body}
   ${(it.exercise||it.custom)?`<button class="btn ghost sm" style="margin-top:8px" onclick="cancelChoose(${k})">취소</button>`:''}`;
 }
 const exNorm=x=>String(x).toLowerCase().replace(/\s+/g,'');
@@ -978,16 +993,16 @@ function resultsHtml(k){
   const exact=list.some(e=>exNorm(e.name)===q);
   return head+shown.map((e,i)=>`<button class="exr" onclick="exPick(${k},${i})"><b>${esc(e.name)}</b><span class="tag">${esc(partLabel(e.part))}</span></button>`).join('')
     +(list.length>shown.length?`<button class="exr more" onclick="moreEx(${k})"><span class="muted">더 보기 (${list.length-shown.length}개)</span></button>`:'')
-    +(q&&!exact?`<button class="exr add" onclick="exAdd(${k})"><b>+ “${esc(raw)}” 직접 추가</b><span class="small muted">${it.part?'부위: '+esc(partLabel(it.part)):'부위를 골라주세요'}</span></button>`:'')
+    +(q&&!exact?`<button class="exr add" onclick="exAdd(${k})"><b>+ “${esc(raw)}” 직접 추가</b><span class="small muted">${it.part?'부위: '+esc(partLabel(it.part)):'누르면 부위를 골라요'}</span></button>`:'')
     +(!q&&it.part&&!list.length?'<div class="small muted rh">이 부위에는 아직 운동이 없어요</div>':'');
 }
 function exSel(k,i){if(i==='')return;const r=allEx().filter(e=>e.part===item(k).part)[+i];if(!r)return;const it=item(k);it.exercise=r.name;it.custom=false;it.customName='';it.choosing=false;it.q='';render()}
 function exSearch(k,v){const it=item(k);it.q=v;it.lim=8;const box=document.getElementById('ex-res-'+k);if(box)box.innerHTML=resultsHtml(k)}
 function moreEx(k){item(k).lim+=20;document.getElementById('ex-res-'+k).innerHTML=resultsHtml(k)}
-function setPart(k,p){const it=item(k);it.part=it.part===p?'':p;it.lim=8;render()}   /* 같은 부위를 다시 누르면 전체 부위 */
+function setPart(k,p){const it=item(k);if(it.askPart){it.part=p;it.askPart=false;exAdd(k);return}it.part=it.part===p?'':p;it.lim=8;render()}   /* 같은 부위를 다시 누르면 전체 부위 */
 function exPick(k,i){const r=st.exres?.[k]?.[i];if(!r)return;const it=item(k);it.part=r.part;it.exercise=r.name;it.custom=false;it.customName='';it.choosing=false;it.q='';render()}
 function exAdd(k){const it=item(k),v=(it.q||'').trim();if(!v)return;
-  if(!it.part)return invalid('#ex-part-'+k,'부위를 먼저 골라주세요');
+  if(!it.part){it.askPart=true;render();return}   /* 직접 추가: 부위를 그 자리에서 고르게 한다 */
   if(v.length>60)return invalid('#ex-q-'+k,'운동 이름은 60자 이내로 입력해주세요');
   it.custom=true;it.customName=v;it.exercise='';it.choosing=false;it.q='';render();toast(`“${v}” 운동을 추가했어요`)}
 function changeEx(k){const it=item(k);it.choosing=true;it.q=it.custom?it.customName:'';it.lim=8;render();document.getElementById('ex-q-'+k)?.focus()}
