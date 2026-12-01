@@ -304,7 +304,7 @@ const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 const SHEET_BOT='mm-sheet-sync@mm-sheet-516400.iam.gserviceaccount.com';   /* 구글 시트 연동용 서비스 계정 이메일 (docs/sheet-sync-setup.md 로 만든 뒤 여기에 넣는다. 비밀 키가 아니라 공개 이메일) */
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-12-01.5';
+const BUILD='2026-12-01.6';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -580,10 +580,10 @@ function autoMember(){
   const pick=cand.find(p=>ptState(p)==='live')||cand.find(p=>ptState(p)==='scheduled')||cand[cand.length-1];
   return pick&&pick.member_id!==st.sel?.id?pick.member_id:null}
 function go(t){
-  if(t==='record'&&st.tab!=='record'){const id=autoMember();if(id){st.ptSel=null;return openPT(id)}}
+  if(t==='record'&&st.tab!=='record'){const id=autoMember();if(id){st.ptSel=null;return openPT(id)}st.rm=null}
 if(st.draft?.id&&t!=='record'){st.draft=newDraft();st.editFrom=null}st.ptSel=null;st.altSheet=false;st.tab=t;render();window.scrollTo(0,0)}
 function toggleMode(){resetHF();st.mode=coaching()?'personal':'trainer';st.tab='home';st.draft=newDraft();reload()}
-function selectMember(id){resetHF();st.sel=st.members.find(m=>m.id===id)||null;st.draft=newDraft();reload()}
+function selectMember(id){if(st.tab==='record'){st.rm=id||null;if(!id){render();return}}resetHF();st.sel=st.members.find(m=>m.id===id)||null;st.draft=newDraft();reload()}
 
 /* ===== 추천 로직 ===== */
 const exercisesOf=p=>[...new Set([...(st.exercises[p]||[]),...st.logs.filter(l=>l.part===p).map(l=>l.exercise)])];
@@ -907,14 +907,16 @@ const navTab=()=>tabList().some(([k])=>k===st.tab)?st.tab:SUB_TABS()[st.tab];
 const navView=()=>`<nav>${tabList().map(([k,i,l])=>`<button class="${navTab()===k?'on':''}" onclick="go('${k}')" aria-label="${l}">${ico(k)}${l}</button>`).join('')}</nav>`;
 const mLabel=m=>`${esc(m.name)} · ${esc(m.member_code||levelName(m.level))}${m.is_managed?' · 앱 미사용':''}${m.former?' · 연결 해제':''}`;
 const activeMembers=()=>st.members.filter(m=>!m.former);
-const memberSelect=()=>st.members.length?`<select class="input" style="margin-bottom:12px" onchange="selectMember(this.value)">${st.members.map(m=>`<option value="${m.id}" ${m.id===st.sel?.id?'selected':''}>${mLabel(m)}</option>`).join('')}</select>`:'';
+/* 수업 기록 화면은 회원을 직접 고르기 전까지 선택 없음. PT에서 들어오거나 작성/수정 중이면 선택된 것으로 본다 */
+const recChosen=()=>!!(st.sel&&(st.rm===st.sel.id||st.draft?.id||draftDirty()));
+const memberSelect=blank=>st.members.length?`<select class="input" style="margin-bottom:12px" onchange="selectMember(this.value)">${blank?'<option value="">회원을 선택하세요</option>':''}${st.members.map(m=>`<option value="${m.id}" ${m.id===st.sel?.id&&!(blank&&!recChosen())?'selected':''}>${mLabel(m)}</option>`).join('')}</select>`:'';
 const ptTag=p=>{const k=ptState(p);return `<span class="st-tag st-${k}">${PT_STATUS[k]}</span>`};
 /* 빈 화면: 한 줄 제목 + 안내 + (있으면) 버튼 하나 */
 const emptyCard=(title,hint,cta,fn)=>`<div class="card center empty"><b>${title}</b>${hint?`<div class="small muted">${hint}</div>`:''}${cta?`<button class="btn primary sm" onclick="${fn}">${cta}</button>`:''}</div>`;
 const noMember=()=>emptyCard('아직 담당 회원이 없어요','회원 탭의 등록하기로 이름·이메일을 찾아 등록하고, 마이의 트레이너 코드를 회원에게 알려주세요.',st.tab==='members'?'':'회원 찾기',"go('members')");
 const migHint=()=>`<div class="card warn">DB 업데이트가 필요해요. Supabase SQL Editor에서 ${st.migMissing?.length?`아직 실행하지 않은 <b>${st.migMissing.map(n=>'migration_'+n).join(' · ')}</b>을`:'<b>supabase/</b> 폴더의 <b>migration_002 ~ 012</b>을'} 번호 순서대로 실행해 주세요. (인바디 · 간편 로그인 · 회원 코드 · 기록 수정 · 약관 동의 · 회원 탈퇴)</div>`;
 
-function openPT(memberId){resetHF();st.sel=st.members.find(m=>m.id===memberId)||st.sel;st.draft=newDraft();st.tab='record';reload();window.scrollTo(0,0)}
+function openPT(memberId){st.rm=memberId;resetHF();st.sel=st.members.find(m=>m.id===memberId)||st.sel;st.draft=newDraft();st.tab='record';reload();window.scrollTo(0,0)}
 /* 트레이너 홈 = 회원 현황 대시보드 (일정은 PT 탭). 운동 횟수 = 기록이 있는 날 수(PT 포함) */
 function trainerHomeView(){
   const t=today(),ws=weekStart(t),we=addDays(ws,6),ms=t.slice(0,7);
@@ -1092,10 +1094,11 @@ const routineBar=()=>{const R=st.routine;if(!R||coaching()||st.draft.id)return '
 
 function recordView(){
   if(coaching()&&!st.sel)return `<h2>수업 기록</h2>${noMember()}`;
+  if(coaching()&&!recChosen())return `<h2>수업 기록</h2><p class="sub">수업 기록을 남길 회원을 선택해 주세요</p>${memberSelect(true)}`;
   const d=st.draft,edit=!!d.id;
   const date=`<label class="datebtn" for="rec-date">${ico('class',18)}<span>${d.date===today()?'오늘 · ':''}${fmtDate(d.date)}</span><input type="date" id="rec-date" aria-label="운동 날짜 변경" autocomplete="off" value="${d.date}" onchange="st.draft.date=this.value;st.draft.auto=false;render()"></label>`;
   const head=`<div class="top2"><h2>${edit?(coaching()?'수업 기록 수정':'기록 수정'):(coaching()?'수업 기록':'운동 기록')}</h2>${date}</div>`;
-  const sub=edit?(coaching()?`<p class="sub">${esc(st.sel.name)} 회원</p>`:''):(coaching()?`<p class="sub">${esc(st.sel.name)} 회원의 수업 내용을 남겨주세요</p>${memberSelect()}`:`<p class="sub">자, 쇠질하러 가자.</p>${routineBar()}`);
+  const sub=edit?(coaching()?`<p class="sub">${esc(st.sel.name)} 회원</p>`:''):(coaching()?`<p class="sub">${esc(st.sel.name)} 회원의 수업 내용을 남겨주세요</p>${memberSelect(true)}`:`<p class="sub">자, 쇠질하러 가자.</p>${routineBar()}`);
   return head+sub+d.items.map((it,k)=>blockHtml(it,k,d)).join('')
     +`<div style="height:76px"></div>
   <div class="savebar">${edit?'<button class="btn ghost" style="flex:1 1 auto" onclick="cancelEdit()">수정 취소</button>':'<button class="btn ghost addex" onclick="addBlock()">+ 운동 추가</button>'}</div>`;
@@ -1109,14 +1112,21 @@ function blockHtml(it,k,d){
     ${picked&&it.hint?`<div class="bhint">${esc(it.hint)}</div>`:''}
     ${it.choosing?chooserHtml(it,k):setRows(it,k,d)}</section>`;
 }
-/* 운동 고르기: 부위 버튼(옆으로 밀기) → 검색창 → 결과 목록. 부위와 검색어는 AND 조건이고, 어느 쪽으로 찾아도 같은 목록 모양으로 나온다 */
+/* 운동 고르기: 검색이 맨 위, 그 아래 부위 드롭다운. 부위를 고르면 그 부위 안에서만, 안 고르면 전체에서 찾는다 */
+/* 운동 고르기: [운동 검색 | 부위별 선택] 중 하나만 보여 준다. 마지막에 쓴 방식을 기억(mm-exmode), 처음에는 검색 */
+const exMode=()=>lsGet('mm-exmode')==='pick'?'pick':'search';
+function setExMode(k,m){lsSet('mm-exmode',m);const it=item(k);it.q='';it.part='';it.askPart=false;it.lim=8;render()}
 function chooserHtml(it,k){
-  const parts=[...PARTS,...Object.keys(st.exercises).filter(x=>!PARTS.includes(x))];
+  const parts=[...PARTS,...Object.keys(st.exercises).filter(x=>!PARTS.includes(x))],m=exMode();
   const chips=`<div id="ex-part-${k}" class="chipscroll" role="group" aria-label="부위">${parts.map(x=>`<button class="chip ${it.part===x?'on':''}" aria-pressed="${it.part===x}" data-p="${esc(x)}" onclick="setPart(${k},this.dataset.p)">${esc(partLabel(x))}</button>`).join('')}</div>`;
-  return `<div class="lbl" id="ex-part-lbl-${k}">부위</div>${chips}
-  <input id="ex-q-${k}" class="input" style="margin-top:10px" type="search" aria-label="운동 이름 검색" placeholder="${it.part?esc(partLabel(it.part))+' 안에서 검색…':'운동 이름으로 검색 (예: 벤치)…'}" value="${esc(it.q)}" oninput="exSearch(${k},this.value)" autocomplete="off" spellcheck="false">
+  const seg=`<div class="seg exseg" role="tablist" aria-label="운동 고르는 방법"><button role="tab" aria-selected="${m==='search'}" class="${m==='search'?'on':''}" onclick="setExMode(${k},'search')">운동 검색</button><button role="tab" aria-selected="${m==='pick'}" class="${m==='pick'?'on':''}" onclick="setExMode(${k},'pick')">부위별 선택</button></div>`;
+  const body=m==='search'
+    ?`<input id="ex-q-${k}" class="input" type="search" aria-label="운동 이름 검색" placeholder="운동 이름으로 검색 (예: 벤치)…" value="${esc(it.q)}" oninput="exSearch(${k},this.value)" autocomplete="off" spellcheck="false">
   <div id="ex-res-${k}" class="res">${resultsHtml(k)}</div>
-  ${it.askPart?`<div class="lbl">“${esc((it.q||'').trim())}”은(는) 어떤 부위인가요? 위에서 부위를 골라 주세요.</div>`:''}
+  ${it.askPart?`<div class="lbl">“${esc((it.q||'').trim())}”은(는) 어떤 부위인가요?</div>${chips}`:''}`
+    :`<div class="lbl" id="ex-part-lbl-${k}">부위</div>${chips}
+  ${it.part?`<label class="lbl" for="ex-sel-${k}">운동</label><select id="ex-sel-${k}" class="input" onchange="exSel(${k},this.value)"><option value="">운동을 선택하세요</option>${allEx().filter(e=>e.part===it.part).map((e,i)=>`<option value="${i}">${esc(e.name)}</option>`).join('')}</select>`:''}`;
+  return `${seg}\n  ${body}
   ${(it.exercise||it.custom)?`<button class="btn ghost sm" style="margin-top:8px" onclick="cancelChoose(${k})">취소</button>`:''}`;
 }
 const exNorm=x=>String(x).toLowerCase().replace(/\s+/g,'');
@@ -1127,17 +1137,17 @@ function allEx(){const seen=new Set(),out=[];
   st.logs.forEach(l=>add(l.part,l.exercise));return out}
 function resultsHtml(k){
   const it=item(k),raw=(it.q||'').trim(),q=exNorm(raw);
-  if(!q&&!it.part)return '<div class="small muted rh">부위를 고르거나 운동 이름을 검색해 보세요</div>';
-  let list=allEx().filter(e=>(!it.part||e.part===it.part)&&(!q||exNorm(e.name).includes(q)));   /* 부위 AND 검색어 */
+  let list=allEx().filter(e=>!q||exNorm(e.name).includes(q)),head='';   /* 검색은 부위와 상관없이 전체 운동에서 */
   if(q)list.sort((a,b)=>(exNorm(a.name).startsWith(q)?0:1)-(exNorm(b.name).startsWith(q)?0:1));
+  if(!q)return '';   /* 검색어가 없으면 목록을 미리 보여주지 않는다 (부위를 고르면 드롭다운) */
   const shown=list.slice(0,it.lim);(st.exres??={})[k]=shown;
   const exact=list.some(e=>exNorm(e.name)===q);
-  return shown.map((e,i)=>`<button class="exr" onclick="exPick(${k},${i})"><b>${esc(e.name)}</b><span class="tag">${esc(partLabel(e.part))}</span></button>`).join('')
+  return head+shown.map((e,i)=>`<button class="exr" onclick="exPick(${k},${i})"><b>${esc(e.name)}</b><span class="tag">${esc(partLabel(e.part))}</span></button>`).join('')
     +(list.length>shown.length?`<button class="exr more" onclick="moreEx(${k})"><span class="muted">더 보기 (${list.length-shown.length}개)</span></button>`:'')
     +(q&&!exact?`<button class="exr add" onclick="exAdd(${k})"><b>+ “${esc(raw)}” 직접 추가</b><span class="small muted">${it.part?'부위: '+esc(partLabel(it.part)):'누르면 부위를 골라요'}</span></button>`:'')
-    +(!list.length&&!q?'<div class="small muted rh">이 부위에는 아직 운동이 없어요</div>':'')
-    +(!list.length&&q?`<div class="small muted rh">${it.part?esc(partLabel(it.part))+' 부위에':'검색 결과가'} 없어요</div>`:'');
+    +(!q&&it.part&&!list.length?'<div class="small muted rh">이 부위에는 아직 운동이 없어요</div>':'');
 }
+function exSel(k,i){if(i==='')return;const r=allEx().filter(e=>e.part===item(k).part)[+i];if(!r)return;const it=item(k);it.exercise=r.name;it.custom=false;it.customName='';it.choosing=false;it.q='';render()}
 function exSearch(k,v){const it=item(k);it.q=v;it.lim=8;const box=document.getElementById('ex-res-'+k);if(box)box.innerHTML=resultsHtml(k)}
 function moreEx(k){item(k).lim+=20;document.getElementById('ex-res-'+k).innerHTML=resultsHtml(k)}
 function setPart(k,p){const it=item(k);if(it.askPart){it.part=p;it.askPart=false;exAdd(k);return}it.part=it.part===p?'':p;it.lim=8;render()}   /* 같은 부위를 다시 누르면 전체 부위 */
@@ -1268,26 +1278,22 @@ function minMax(list){const out=[],max=Math.max(0,...list.map(l=>l.sets.length))
     const pos=ws.filter(w=>w>0);out.push({n:i+1,min:pos.length?Math.min(...pos):0,max:pos.length?Math.max(...pos):0,cnt:ws.length})}
   return out}
 const kg=w=>w?w+'kg':'맨몸';
-function exDetail(list,limit){
+function exSummary(list){
   let best=null;list.forEach(l=>l.sets.forEach(x=>{if(!best||+x.w>+best.w||(+x.w===+best.w&&+x.r>+best.r))best={w:x.w,r:x.r}}));
   const mm=minMax(list),ex=list[0].exercise,last=list.reduce((a,l)=>l.log_date>a?l.log_date:a,'');
   return `<div class="card hl"><h3>${esc(ex)}</h3><div class="stats"><div><b>${list.length}<small>회</small></b><span>수행 횟수</span></div><div><b>${kg(+best.w)}</b><span>최고 중량 · ${best.r}회</span></div><div><b>${last.slice(5).replace('-','.')}</b><span>마지막 · ${last.slice(0,4)}</span></div></div>
   <label class="lbl" style="margin-top:16px">세트별 최소 / 최대 무게</label>
-  <table class="tbl"><thead><tr><th>세트</th><th>최소</th><th>최대</th><th>횟수</th></tr></thead><tbody>${mm.map(m=>`<tr><td>${m.n}set</td><td>${kg(m.min)}</td><td>${kg(m.max)}</td><td>${m.cnt}번</td></tr>`).join('')}</tbody></table></div>
-  <div class="card" style="padding:8px 12px"><table class="tbl"><thead><tr><th>날짜</th><th>세트 (kg × 횟수)</th><th></th></tr></thead><tbody>${list.slice(0,limit).map(l=>
-    `<tr><td class="d">${fmtShort(l.log_date)}${l.is_pt?'<div class="pt">PT</div>':''}</td><td>${l.sets.map(x=>`<span class="pr"><b>${+x.w?x.w:'맨몸'}</b><i>×</i>${x.r}</span>`).join('')}</td>
-    <td style="white-space:nowrap;text-align:right">${hasFb(l)?`<button class="x" style="padding:0 6px" onclick="tgFbRow(this)" aria-label="피드백 접기/펴기">${ico('msg',18)}</button>`:''}${st.hf.edit?editBtns(l,'margin-left:6px'):''}</td></tr>`
-    +(hasFb(l)?`<tr class="fbr"><td colspan="3">${fbBody(l)}</td></tr>`:'')).join('')}</tbody></table></div>`;
+  <table class="tbl"><thead><tr><th>세트</th><th>최소</th><th>최대</th><th>횟수</th></tr></thead><tbody>${mm.map(m=>`<tr><td>${m.n}set</td><td>${kg(m.min)}</td><td>${kg(m.max)}</td><td>${m.cnt}번</td></tr>`).join('')}</tbody></table></div>`;
 }
 function histResults(){
   let list=filteredLogs();const {ex,limit,sort}=st.hf;
   if(!list.length)return st.hf.date?`<div class="card center muted">선택한 날짜에 운동 기록이 없어요<button class="btn primary" onclick="recordOn('${st.hf.date}')">이 날짜로 운동 기록하기</button></div>`:emptyCard('조건에 맞는 기록이 없어요','검색어나 부위 필터를 바꿔 보세요');
   if(sort==='asc')list=[...list].reverse();   /* st.logs는 최신순으로 로드됨 */
   const more=list.length>limit?`<button class="btn" onclick="moreHist()">더 보기 (${list.length-limit}건 남음)</button>`:'';
-  if(ex&&list.every(l=>l.exercise===ex))return exDetail(list,limit)+more;
+  const sum=ex&&list.every(l=>l.exercise===ex)?exSummary(list):'';
   const by={};list.slice(0,limit).forEach(l=>(by[l.log_date]??=[]).push(l));
   const keys=Object.keys(by).sort();if(sort!=='asc')keys.reverse();
-  return `<div class="small muted" style="margin:8px 4px 0">총 ${list.length}건</div>`+keys.map(d=>`<div class="date">${fmtDate(d)}</div>${by[d].map(l=>logCard(l)).join('')}`).join('')+more;
+  return sum+`<div class="small muted" style="margin:8px 4px 0">총 ${list.length}건</div>`+keys.map(d=>`<div class="date">${fmtDate(d)}</div>${by[d].map(l=>logCard(l)).join('')}`).join('')+more;
 }
 function historyView(){
   if(coaching()&&!st.sel)return `<h2>히스토리</h2>${noMember()}`;
@@ -1295,11 +1301,11 @@ function historyView(){
   const cnt={};filteredLogs(true).forEach(l=>cnt[l.exercise]=(cnt[l.exercise]||0)+1);
   const exs=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'ko'));
   return `<h2>${coaching()?`${esc(st.sel.name)} 회원 히스토리`:'운동 기록'}</h2><p class="sub">남과 비교 말고 어제의 나와 비교.</p>${coaching()?memberSelect():''}
-  <div class="card"><input class="input" type="search" placeholder="운동 · 피드백 · 메모 검색" value="${esc(hf.q)}" oninput="hfQ(this.value)">
+  <div class="card"><div class="chipscroll" role="group" aria-label="부위"><button class="chip ${hf.part?'':'on'}" aria-pressed="${!hf.part}" onclick="hfPart('')">전체</button>${parts.map(p=>`<button class="chip ${hf.part===p?'on':''}" aria-pressed="${hf.part===p}" onclick="hfPart('${p}')">${partLabel(p)}</button>`).join('')}</div>
+  <select class="input" style="margin-top:12px" aria-label="운동" onchange="hfEx(this.value)"><option value="">전체 운동 (${exs.length})</option>${exs.map(e=>`<option value="${esc(e)}" ${hf.ex===e?'selected':''}>${esc(e)} · ${cnt[e]}회</option>`).join('')}</select>
+  <input class="input" style="margin-top:12px" type="search" aria-label="기록 검색" placeholder="운동 · 피드백 · 메모 검색" value="${esc(hf.q)}" oninput="hfQ(this.value)">
   ${hf.date?`<button class="chip on" style="margin-top:12px" onclick="hfDate()">${fmtDate(hf.date)} ✕</button>`:''}
-  <div class="chips" style="margin-top:12px"><button class="chip ${hf.part?'':'on'}" onclick="hfPart('')">전체</button>${parts.map(p=>`<button class="chip ${hf.part===p?'on':''}" onclick="hfPart('${p}')">${partLabel(p)}</button>`).join('')}</div>
-  <div class="row between" style="margin-top:12px"><button class="chip on" style="min-height:40px" onclick="hfSort()">${hf.sort==='asc'?'날짜 ↑ 오래된순':'날짜 ↓ 최신순'}</button><button class="chip ${hf.edit?'on':''}" style="min-height:40px" onclick="hfEdit()">편집 모드 ${hf.edit?'ON':'OFF'}</button></div>
-  <select class="input" style="margin-top:12px" onchange="hfEx(this.value)"><option value="">전체 운동 (${exs.length})</option>${exs.map(e=>`<option value="${esc(e)}" ${hf.ex===e?'selected':''}>${esc(e)} · ${cnt[e]}회</option>`).join('')}</select></div>
+  <div class="row between" style="margin-top:12px"><button class="chip on" style="min-height:40px" onclick="hfSort()">${hf.sort==='asc'?'날짜 ↑ 오래된순':'날짜 ↓ 최신순'}</button><button class="chip ${hf.edit?'on':''}" style="min-height:40px" onclick="hfEdit()">편집 모드 ${hf.edit?'ON':'OFF'}</button></div></div>
   <div id="hres">${histResults()}</div>`;
 }
 function hfDate(){st.hf.date='';render()}
