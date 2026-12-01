@@ -23,7 +23,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  const seed=p=>p.evaluate(()=>{__DB.exercises.push({id:9,body_part:'하체',name:'스쿼트'},{id:10,body_part:'가슴',name:'인클라인 덤벨 프레스'},{id:11,body_part:'어깨',name:'숄더 프레스'});return loadExercises().then(()=>render())});
  // 001 저장 버튼 연타 → 한 번만 저장
  p=await open(b,'window.__DELAY=400;');await p.click('nav >> text=기록');await pick(p,0,'벤치프레스','벤치');await p.locator('.stp input').nth(1).fill('8');
- await p.click('.savebar .btn.primary');await p.click('.savebar .btn.primary',{force:true}).catch(()=>{});await p.waitForTimeout(1200);
+ await p.click('.savebtn');await p.click('.savebtn',{force:true}).catch(()=>{});await p.waitForTimeout(1200);
  check('001 저장 버튼을 두 번 눌러도 1건만 저장',(await ins(p))===1,'inserts='+await ins(p));
  // 002 자동 날짜는 오늘, 직접 고른 날짜는 유지 (새 형식 + 이전 형식 초안)
  const mk=(draftJson)=>`localStorage.setItem('mm-login-at',Date.now());localStorage.setItem('mm-ui',JSON.stringify({uid:'u1',t:Date.now(),tab:'record',mode:'personal',sel:null,draft:${draftJson},routine:null,hf:{q:'',part:'',ex:'',date:'',limit:60,sort:'desc',edit:false},classPart:'',editFrom:null,y:0}));`;
@@ -58,31 +58,25 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.click('.backic');check('006 뒤로가기 → 홈 화면',(await p.locator('nav button.on').innerText())==='홈'&&await p.locator('.hero').count()===1);
  await p.click('nav >> text=마이');await p.click('text=운동 기록 >> nth=0');await p.waitForTimeout(100);
  check('006 마이→운동 기록은 그대로 마이',(await p.locator('nav button.on').innerText())==='마이'&&(await p.evaluate(()=>subBack()))==='my');
- // 007 처음에는 아무것도 고르지 않은 상태, 검색이 맨 위, 그 아래 부위 버튼(드롭다운 아님)
+ // 007 처음에는 아무것도 고르지 않은 상태: 부위 버튼(밀어서) → 검색창 → 결과 (한 가지 모양)
  p=await open(b);await p.click('nav >> text=기록');
- const order=await p.evaluate(()=>({searchAboveParts:!!document.querySelector('#ex-q-0'),chips:document.querySelectorAll('#ex-part-0 .chip').length,selects:document.querySelectorAll('#blk-0 select').length,on:0}));
- it=await it0(p);check('007 처음에는 운동·부위가 선택돼 있지 않고 [운동 검색 | 부위별 선택] 중 검색만 보임(부위 버튼 없음)',it.exercise===''&&it.part===''&&order.searchAboveParts&&order.chips===0&&(await p.locator('.exseg button').allInnerTexts()).join()==='운동 검색,부위별 선택',JSON.stringify(order));
- await p.click('.exseg >> text=부위별 선택');await p.waitForTimeout(80);
- const ord2=await p.evaluate(()=>({search:!!document.querySelector('#ex-q-0'),chips:document.querySelectorAll('#ex-part-0 .chip').length,selects:document.querySelectorAll('#blk-0 select').length}));
- check('007 부위별 선택에는 검색창이 없고 부위 버튼만(운동 드롭다운은 부위를 고른 뒤)',ord2.chips>=11&&!ord2.search&&ord2.selects===0,JSON.stringify(ord2));
- await p.click('.exseg >> text=운동 검색');await p.waitForTimeout(80);
- check('007 검색어·부위가 없으면 운동 목록이 미리 나오지 않음',(await p.locator('#ex-res-0 .exr').count())===0);
+ const order=await p.evaluate(()=>({chipsFirst:document.querySelector('#ex-part-0').compareDocumentPosition(document.querySelector('#ex-q-0'))&4,chips:document.querySelectorAll('#ex-part-0 .chip').length,selects:document.querySelectorAll('#blk-0 select').length,seg:document.querySelectorAll('.exseg').length}));
+ it=await it0(p);check('007 처음에는 선택 없음 · 부위 버튼이 검색창 위에 있고 드롭다운·탭 전환은 없음',it.exercise===''&&it.part===''&&order.chips>=11&&!!order.chipsFirst&&order.selects===0&&order.seg===0,JSON.stringify(order));
+ check('007 부위·검색어가 없으면 목록 대신 안내만',(await p.locator('#ex-res-0 .exr').count())===0);
  check('007 블록 머리 문구는 "운동 선택"',(await p.locator('#blk-0 .bt').innerText()).trim()==='운동 선택');
- // 008 검색은 전체 운동에서, 부위별 선택은 부위 버튼 + 운동 드롭다운 (둘 중 하나만 보임)
+ // 008 부위와 검색어는 AND, 결과 모양은 하나
  p=await open(b);await seed(p);await p.click('nav >> text=기록');await p.fill('#ex-q-0','프레스');
  const names=async()=>(await p.locator('#ex-res-0 .exr b').allInnerTexts()).filter(x=>!x.startsWith('+'));
  const allN=await names();
- check('008 검색은 전체 운동에서 찾음',allN.includes('벤치프레스')&&allN.includes('숄더 프레스'),JSON.stringify(allN));
- await p.click('.exseg >> text=부위별 선택');await p.waitForTimeout(80);
- check('008 부위별 선택으로 바꾸면 검색창·결과는 사라지고 부위 버튼이 보임',(await p.locator('#ex-q-0').count())===0&&(await p.locator('#ex-part-0 .chip').count())>=11);
- await part(p,0,'하체');
- const opts=(await p.locator('#ex-sel-0 option').allInnerTexts()).slice(1);
- check('008 부위를 고르면 운동 드롭다운에 그 부위 운동이 나옴(이름을 모르는 초보용)',opts.join()==='스쿼트'&&(await p.locator('#ex-res-0 .exr').count())===0,JSON.stringify(opts));
- await p.selectOption('#ex-sel-0',{index:1});await p.waitForTimeout(80);it=await it0(p);
- check('008 드롭다운에서 고르면 부위와 운동이 정해짐(자동 선택은 없음)',it.part==='하체'&&it.exercise==='스쿼트'&&it.choosing===false);
- p=await open(b);await p.click('nav >> text=기록');await p.click('.exseg >> text=부위별 선택');await p.waitForTimeout(60);
- await p.evaluate(()=>{render()});
- check('008 마지막에 쓴 방식(부위별 선택)을 기억함',(await p.locator('#ex-part-0 .chip').count())>=11&&(await p.locator('#ex-q-0').count())===0);
+ check('008 부위 없이 검색하면 전체 운동에서 찾음',allN.includes('벤치프레스')&&allN.includes('숄더 프레스'),JSON.stringify(allN));
+ await part(p,0,'가슴');
+ const chestN=await names();
+ check('008 부위를 고르면 검색어와 AND로 그 부위 안에서만 나옴',chestN.includes('벤치프레스')&&!chestN.includes('숄더 프레스'),JSON.stringify(chestN));
+ await p.fill('#ex-q-0','');await p.dispatchEvent('#ex-q-0','input');
+ const chestAll=await names();
+ check('008 부위만 고르면 같은 목록 모양으로 그 부위 운동이 나옴',chestAll.length>=1&&chestAll.every(x=>x!=='숄더 프레스')&&(await p.locator('#ex-res-0 .exr .tag').count())===chestAll.length,JSON.stringify(chestAll));
+ await p.locator('#ex-res-0 .exr').first().click();await p.waitForTimeout(80);it=await it0(p);
+ check('008 결과를 누르면 부위와 운동이 정해짐(자동 선택은 없음)',it.part==='가슴'&&it.exercise!==''&&it.choosing===false);
  // 009 입력칸은 비어 있고 힌트는 흐린 kg / 0
  p=await open(b);await p.click('nav >> text=기록');await pick(p,0,'벤치프레스','벤치');
  const vals=await p.evaluate(()=>[...document.querySelectorAll('.stp input')].map(i=>[i.value,i.placeholder]));
@@ -95,7 +89,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  // 011 접근성
  p=await open(b);await p.click('nav >> text=기록');await pick(p,0,'벤치프레스','벤치');
  const a11y=await p.evaluate(()=>({unlabeled:[...document.querySelectorAll('.stp input,.stp button,#rec-date')].filter(e=>!e.getAttribute('aria-label')&&!(e.id&&document.querySelector(`label[for="${e.id}"]`))).length,live:document.querySelector('#toast').getAttribute('aria-live'),zoomLocked:/maximum-scale|user-scalable=no/.test(document.querySelector('meta[name=viewport]').content),labelFor:[...document.querySelectorAll('label.lbl[for],label.datebtn[for]')].every(l=>document.getElementById(l.htmlFor))}));
- const a11y2=await (async()=>{const q=await open(b);await q.click('nav >> text=기록');return q.evaluate(()=>({search:!!document.querySelector('#ex-q-0[aria-label]'),part:(document.querySelector('.exseg [role=tab]')&&[...document.querySelectorAll('.exseg [role=tab]')].every(c=>c.hasAttribute('aria-selected')))}))})();
+ const a11y2=await (async()=>{const q=await open(b);await q.click('nav >> text=기록');return q.evaluate(()=>({search:!!document.querySelector('#ex-q-0[aria-label]'),part:!!document.querySelector('#ex-part-0[role=group][aria-label]')}))})();
  check('011 입력칸·버튼에 이름(aria-label/label)이 있음',a11y.unlabeled===0&&a11y2.search&&a11y2.part,JSON.stringify([a11y,a11y2]));
  check('011 토스트가 aria-live로 읽힘',a11y.live==='polite');check('011 확대를 막지 않음(maximum-scale 없음)',!a11y.zoomLocked);check('011 라벨이 입력칸과 연결됨',a11y.labelFor);
  // 012 오류는 문제 칸에 표시하고 포커스를 옮긴다
@@ -111,7 +105,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.evaluate(()=>{__DB.pt_schedules.push({id:'t9',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(100);await p.locator('.pb').first().click();await p.click('text=수업 기록하기');await p.waitForTimeout(250);
  check('022 PT 시트의 수업 기록하기 → 기록 화면, 탭은 기록',(await p.locator('main h2').innerText())==='수업 기록'&&(await p.locator('nav button.on').innerText()).trim()==='기록');
- check('022 트레이너 기록도 회원과 같게: [운동 검색 | 부위별 선택]이 있음',(await p.locator('.exseg button').count())===2&&(await p.locator('#ex-q-0').count())===1);
+ check('022 트레이너 기록도 회원과 같게: 부위 버튼 + 검색창',(await p.locator('#ex-part-0 .chip').count())>=11&&(await p.locator('#ex-q-0').count())===1);
  await pick(p,0,'벤치프레스','벤치');
  const tl=await p.locator('label[for=rec-fb-0],label[for=rec-note-0]').allInnerTexts();
  check('013 트레이너: 제목이 수업 기록',(await p.locator('main h2').innerText())==='수업 기록');
@@ -228,7 +222,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await openT(b);await p.evaluate(()=>{__DB.profiles.find(x=>x.id==='m1').trainer_id=null;__DB.profiles.find(x=>x.id==='m1').former_trainer_id='u1';__DB.pt_schedules.push({id:'f1',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
  const fm=await p.evaluate(()=>({n:st.members.length,former:st.members[0]?.former,act:activeMembers().length}));
  check('033 연결이 해제된 회원도 트레이너 회원 목록에 남음(연결 해제 표시)',fm.n===1&&fm.former===true&&fm.act===0,JSON.stringify(fm));
- await p.click('nav >> text=회원');await p.waitForTimeout(100);
+ await p.click('nav >> text=회원');await p.waitForTimeout(100);await p.selectOption('main select',{index:1});await p.waitForTimeout(200);
  const mp=await p.locator('main').innerText();
  check('033 회원: 연결 해제 안내 + 수업 기록 버튼만(인바디 없음)',mp.includes('연결이 해제된 회원')&&mp.includes('수업 기록')&&!(await p.locator('main button:has-text("인바디")').count()));
  await p.click('nav >> text=홈');await p.waitForTimeout(80);
@@ -263,7 +257,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await openT(b);await p.evaluate(()=>{__DB.workout_logs.push({id:'dd1',user_id:'m1',log_date:today(),part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''});return loadData().then(()=>render())});
  check('036 현황 회원 줄에 이번 주 7칸 점, 운동한 날은 채워짐',(await p.locator('.mrow .wdots i').count())===7&&(await p.locator('.mrow .wdots i.on').count())===1);
  p=await open(b);await seed(p);await p.click('nav >> text=기록');await pick(p,0,'벤치프레스','벤치');await p.locator('.stp input').nth(1).fill('10');await p.click('text=저장하기');await p.waitForTimeout(250);
- check('036 저장하면 저장 버튼이 반짝(stamp)하고 오늘 칸 pop 예약',(await p.locator('.savebar .btn.stamp').count())===1&&(await p.evaluate(()=>st.justSaved))===true);
+ check('036 저장하면 저장 버튼이 반짝(stamp)하고 오늘 칸 pop 예약',(await p.locator('.savebtn.stamp').count())===1&&(await p.evaluate(()=>st.justSaved))===true);
  // 037 믓이 상태: 깡총깡총 · 왕관
  p=await open(b);await seed(p);
  await p.evaluate(()=>{const ws=weekStart(today());__DB.workout_logs.length=0;[0,1,2,3].map(i=>addDays(ws,i)).concat([today()]).forEach((d,i)=>__DB.workout_logs.push({id:'c'+i,user_id:'u1',log_date:d,part:'등',exercise:'로우',sets:[{w:30,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:''}));return loadData().then(()=>render())});
@@ -392,7 +386,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  const hr=await p.evaluate(()=>({n:st.draft.items.length,hint:st.draft.items[0].hint,sets:st.draft.items[0].sets.length,w:st.draft.items[0].sets[0].w}));
  check('049 재활 추천으로 시작하면 블록 5개, 안내(통증 없는 범위), 2세트, 무게 비움',hr.n===5&&hr.hint.includes('통증')&&hr.sets===2&&hr.w==='',JSON.stringify(hr));
  // 050 구글 시트 연동 카드
- p=await openT(b);await p.click('nav >> text=회원');await p.waitForTimeout(150);
+ p=await openT(b);await p.click('nav >> text=회원');await p.waitForTimeout(150);await p.selectOption('main select',{index:1});await p.waitForTimeout(250);
  check('050 트레이너 회원 탭에 구글 시트 연동 카드(시트 하나 = 회원 한 명 안내)',(await p.locator('main').innerText()).includes('구글 시트 연동')&&(await p.locator('main').innerText()).includes('시트 하나 = 회원 한 명'));
  await p.fill('#sl-id','https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit#gid=0');await p.click('main button:has-text("연동하기")');await p.waitForTimeout(250);
  const sl=await p.evaluate(()=>__DB.sheet_links[0]);
@@ -403,6 +397,29 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.fill('#sl-id','잘못된 값');await p.click('main button:has-text("저장하기") >> nth=-1').catch(()=>{});
  p.once('dialog',d=>d.accept());await p.click('main button:has-text("연동 해제")');await p.waitForTimeout(250);
  check('050 연동 해제하면 삭제됨',(await p.evaluate(()=>__DB.sheet_links.length))===0);
+ // 051 회원 탭: 기본은 선택 없음, 등록하기 모달, 메모 저장/수정 버튼
+ p=await openT(b);await p.click('nav >> text=회원');await p.waitForTimeout(150);
+ check('051 직접 등록·시트 가져오기 카드는 없음',!(await p.locator('main').innerText()).includes('직접 등록')&&!(await p.locator('main').innerText()).includes('구글 시트 기록 가져오기'));
+ check('051 회원 선택 기본값은 선택 없음(메모·버튼 안 보임)',(await p.locator('main select').inputValue())===''&&(await p.locator('#m-notes').count())===0);
+ await p.click('button:has-text("등록하기")');await p.waitForTimeout(100);
+ check('051 오른쪽 위 등록하기 → 검색 모달(취소 버튼)',(await p.locator('.sheet #m-q').count())===1&&(await p.locator('.sheet button:has-text("취소")').count())>=1);
+ await p.locator('.sheet button:has-text("취소")').last().click();await p.waitForTimeout(80);
+ check('051 취소하면 모달이 닫힘',(await p.locator('.sheet').count())===0);
+ await p.selectOption('main select',{index:1});await p.waitForTimeout(250);
+ const sv0=await p.locator('#m-save').evaluate(e=>[e.disabled,e.textContent.trim()]);
+ await p.fill('#m-notes','무릎 주의');const sv1=await p.locator('#m-save').evaluate(e=>e.disabled);
+ await p.click('#m-save');await p.waitForTimeout(250);
+ const sv2=await p.locator('#m-save').evaluate(e=>[e.disabled,e.textContent.trim()]);
+ check('051 변경 전 저장 버튼 비활성 → 입력하면 활성 → 저장 뒤 "수정하기"(비활성)',sv0[0]===true&&sv1===false&&sv2[0]===true&&sv2[1]==='수정하기',JSON.stringify([sv0,sv1,sv2]));
+ // 052 기록 화면: 저장은 첫 운동 옆, 운동 추가는 하단 고정
+ p=await open(b);await p.click('nav >> text=기록');
+ check('052 저장하기는 첫 운동 머리 줄에, 하단 고정 바에는 + 운동 추가',(await p.locator('#blk-0 .bh .savebtn').count())===1&&(await p.locator('.savebar .addex').count())===1&&(await p.locator('.savebar .savebtn').count())===0);
+ // 053 피드백은 기본 펼침
+ p=await open(b);await p.evaluate(()=>{__DB.workout_logs.push({id:'fb1',user_id:'u1',log_date:today(),part:'가슴',exercise:'벤치프레스',sets:[{w:20,r:10}],feedback:'좋아요',note:'',is_pt:false,imported:false});});await p.evaluate(()=>reload());await p.waitForTimeout(250);
+ await p.evaluate(()=>{resetHF();go('history')});await p.waitForTimeout(100);
+ check('053 히스토리 피드백이 기본으로 펼쳐져 있음',(await p.locator('.fb[hidden]').count())===0&&(await p.locator('main').innerText()).includes('좋아요'));
+ // 054 뒤로가기 방지막
+ p=await open(b);check('054 첫 화면 아래에 방지막 기록이 있음',await p.evaluate(()=>history.state&&history.state.mm0===2));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
