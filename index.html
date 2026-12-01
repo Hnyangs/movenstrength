@@ -304,7 +304,7 @@ const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 const SHEET_BOT='mm-sheet-sync@mm-sheet-516400.iam.gserviceaccount.com';   /* 구글 시트 연동용 서비스 계정 이메일 (docs/sheet-sync-setup.md 로 만든 뒤 여기에 넣는다. 비밀 키가 아니라 공개 이메일) */
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-12-01.6';
+const BUILD='2026-12-01.7';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -1094,7 +1094,6 @@ const routineBar=()=>{const R=st.routine;if(!R||coaching()||st.draft.id)return '
 
 function recordView(){
   if(coaching()&&!st.sel)return `<h2>수업 기록</h2>${noMember()}`;
-  if(coaching()&&!recChosen())return `<h2>수업 기록</h2><p class="sub">수업 기록을 남길 회원을 선택해 주세요</p>${memberSelect(true)}`;
   const d=st.draft,edit=!!d.id;
   const date=`<label class="datebtn" for="rec-date">${ico('class',18)}<span>${d.date===today()?'오늘 · ':''}${fmtDate(d.date)}</span><input type="date" id="rec-date" aria-label="운동 날짜 변경" autocomplete="off" value="${d.date}" onchange="st.draft.date=this.value;st.draft.auto=false;render()"></label>`;
   const head=`<div class="top2"><h2>${edit?(coaching()?'수업 기록 수정':'기록 수정'):(coaching()?'수업 기록':'운동 기록')}</h2>${date}</div>`;
@@ -1208,6 +1207,7 @@ function saveLog(){return run(async()=>{
   if(st.saving)return;   /* 저장 중 두 번 눌러도 한 번만 저장 */
   const d=st.draft,tid=targetId();
   if(!tid)return toast('회원을 먼저 선택해주세요');
+  if(coaching()&&!recChosen()){toast('수업 기록을 남길 회원을 먼저 선택해주세요');document.querySelector('main select')?.focus();return}
   if(coaching()&&st.sel?.former&&!d.id)return toast('트레이너 연결이 해제된 회원에게는 새 수업 기록을 남길 수 없어요');
   const nameOf=it=>(it.custom?it.customName:it.exercise).trim();
   /* 비어 있는 블록(운동도 입력도 없음)은 건너뛴다. 전부 비었으면 첫 블록에서 안내 */
@@ -1278,22 +1278,14 @@ function minMax(list){const out=[],max=Math.max(0,...list.map(l=>l.sets.length))
     const pos=ws.filter(w=>w>0);out.push({n:i+1,min:pos.length?Math.min(...pos):0,max:pos.length?Math.max(...pos):0,cnt:ws.length})}
   return out}
 const kg=w=>w?w+'kg':'맨몸';
-function exSummary(list){
-  let best=null;list.forEach(l=>l.sets.forEach(x=>{if(!best||+x.w>+best.w||(+x.w===+best.w&&+x.r>+best.r))best={w:x.w,r:x.r}}));
-  const mm=minMax(list),ex=list[0].exercise,last=list.reduce((a,l)=>l.log_date>a?l.log_date:a,'');
-  return `<div class="card hl"><h3>${esc(ex)}</h3><div class="stats"><div><b>${list.length}<small>회</small></b><span>수행 횟수</span></div><div><b>${kg(+best.w)}</b><span>최고 중량 · ${best.r}회</span></div><div><b>${last.slice(5).replace('-','.')}</b><span>마지막 · ${last.slice(0,4)}</span></div></div>
-  <label class="lbl" style="margin-top:16px">세트별 최소 / 최대 무게</label>
-  <table class="tbl"><thead><tr><th>세트</th><th>최소</th><th>최대</th><th>횟수</th></tr></thead><tbody>${mm.map(m=>`<tr><td>${m.n}set</td><td>${kg(m.min)}</td><td>${kg(m.max)}</td><td>${m.cnt}번</td></tr>`).join('')}</tbody></table></div>`;
-}
 function histResults(){
   let list=filteredLogs();const {ex,limit,sort}=st.hf;
   if(!list.length)return st.hf.date?`<div class="card center muted">선택한 날짜에 운동 기록이 없어요<button class="btn primary" onclick="recordOn('${st.hf.date}')">이 날짜로 운동 기록하기</button></div>`:emptyCard('조건에 맞는 기록이 없어요','검색어나 부위 필터를 바꿔 보세요');
   if(sort==='asc')list=[...list].reverse();   /* st.logs는 최신순으로 로드됨 */
   const more=list.length>limit?`<button class="btn" onclick="moreHist()">더 보기 (${list.length-limit}건 남음)</button>`:'';
-  const sum=ex&&list.every(l=>l.exercise===ex)?exSummary(list):'';
   const by={};list.slice(0,limit).forEach(l=>(by[l.log_date]??=[]).push(l));
   const keys=Object.keys(by).sort();if(sort!=='asc')keys.reverse();
-  return sum+`<div class="small muted" style="margin:8px 4px 0">총 ${list.length}건</div>`+keys.map(d=>`<div class="date">${fmtDate(d)}</div>${by[d].map(l=>logCard(l)).join('')}`).join('')+more;
+  return `<div class="small muted" style="margin:8px 4px 0">총 ${list.length}건</div>`+keys.map(d=>`<div class="date">${fmtDate(d)}</div>${by[d].map(l=>logCard(l)).join('')}`).join('')+more;
 }
 function historyView(){
   if(coaching()&&!st.sel)return `<h2>히스토리</h2>${noMember()}`;
