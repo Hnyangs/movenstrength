@@ -428,15 +428,16 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await open(b);check('054 첫 화면 아래에 방지막 기록이 있음',await p.evaluate(()=>history.state&&history.state.mm0===2));
  // 055 수업 기록: 회원 선택 기본값은 선택 없음 / 마이 운동 기록: 부위 → 운동 → 검색, 한 가지 결과 모양
  p=await openT(b);await p.click('nav >> text=기록');await p.waitForTimeout(150);
- check('055 수업 기록은 회원을 고르기 전까지 선택 없음(기록 폼 숨김)',(await p.locator('main select').first().inputValue())===''&&(await p.locator('#blk-0').count())===0);
+ check('055 수업 기록은 회원 선택이 기본값 없음, 폼은 그대로 보임',(await p.locator('main select').first().inputValue())===''&&(await p.locator('#blk-0').count())===1);
+
  await p.selectOption('main select',{index:1});await p.waitForTimeout(300);
- check('055 회원을 고르면 기록 폼이 나옴',(await p.locator('#blk-0').count())===1);
+ check('055 회원을 고르면 그 회원으로 선택됨',(await p.locator('main select').first().inputValue())!==''&&(await p.locator('#blk-0').count())===1);
  p=await open(b);await p.evaluate(()=>{__DB.workout_logs.push({id:'h1',user_id:'u1',log_date:today(),part:'가슴',exercise:'벤치프레스',sets:[{w:20,r:10}],feedback:'',note:'',is_pt:false,imported:false},{id:'h2',user_id:'u1',log_date:addDays(today(),-2),part:'가슴',exercise:'벤치프레스',sets:[{w:25,r:8}],feedback:'',note:'',is_pt:false,imported:false});});await p.evaluate(()=>reload());await p.waitForTimeout(250);
  await p.evaluate(()=>{resetHF();go('history')});await p.waitForTimeout(100);
  const ord55=await p.evaluate(()=>{const m=document.querySelector('main');const q=s=>m.querySelector(s);const pos=(a,b)=>!!(a.compareDocumentPosition(b)&4);return pos(q('.chipscroll'),q('select'))&&pos(q('select'),q('input[type=search]'))});
  check('055 히스토리: 부위 버튼 → 운동 선택 → 검색 순서',ord55);
  await p.evaluate(()=>{hfEx('벤치프레스')});await p.waitForTimeout(100);
- check('055 운동을 고르면 요약(수행 2회) + 같은 목록 모양',(await p.locator('.stats').innerText()).includes('2')&&(await p.locator('main .card >> text=벤치프레스').count())>=2);
+ check('055 운동을 고르면 요약 카드 없이 목록만',(await p.locator('.stats').count())===0&&(await p.locator('main .card >> text=벤치프레스').count())>=2);
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
