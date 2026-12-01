@@ -269,6 +269,12 @@ async function syncOne(sb: any, link: any) {
       method: "PUT", body: JSON.stringify({ values: [[MM_ID]] }),
     });
     parsed.cols.id = col; parsed.cols.width = col + 1;
+    // 처음 만들 때만 열을 숨긴다 (사용자가 나중에 펼쳐도 다시 숨기지 않는다). 실패해도 동기화는 계속한다
+    try {
+      await g(`${sid}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ updateDimensionProperties: {
+        range: { sheetId: gid, dimension: "COLUMNS", startIndex: col, endIndex: col + 1 },
+        properties: { hiddenByUser: true }, fields: "hiddenByUser" } }] }) });
+    } catch (_e) { /* 숨기기는 선택 사항 */ }
   }
   const width = Math.max(parsed.cols.width, parsed.cols.id + 1);
 
