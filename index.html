@@ -304,7 +304,7 @@ const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 const SHEET_BOT='mm-sheet-sync@mm-sheet-516400.iam.gserviceaccount.com';   /* 구글 시트 연동용 서비스 계정 이메일 (docs/sheet-sync-setup.md 로 만든 뒤 여기에 넣는다. 비밀 키가 아니라 공개 이메일) */
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-12-01.2';
+const BUILD='2026-12-01.3';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -1037,6 +1037,18 @@ let swX=null,swY=0,swK=null;
 document.addEventListener('touchstart',e=>{const z=e.target.closest('[data-swipe]');if(!z||e.touches.length>1){swX=null;return}swK=z.dataset.swipe;swX=e.touches[0].clientX;swY=e.touches[0].clientY},{passive:true});
 document.addEventListener('touchend',e=>{if(swX==null)return;const t=e.changedTouches[0],dx=t.clientX-swX,dy=t.clientY-swY;swX=null;
   if(Math.abs(dx)>=50&&Math.abs(dx)>Math.abs(dy)*1.5&&SWIPE[swK])SWIPE[swK](dx<0?1:-1)},{passive:true});
+/* 당겨서 새로고침: 맨 위에서 아래로 70px 이상 당기면 데이터를 다시 읽는다(작성 중인 기록은 그대로) */
+let ptrY=null,ptrD=0,ptrBusy=false;
+const ptrEl=()=>{let e=document.getElementById('ptr');if(!e){e=document.createElement('div');e.id='ptr';e.setAttribute('aria-hidden','true');e.style.cssText='position:fixed;top:0;left:0;right:0;text-align:center;font:12px var(--mono,monospace);color:var(--m);padding:10px 0;z-index:50;pointer-events:none;opacity:0;transition:opacity .15s,transform .15s';document.body.appendChild(e)}return e};
+const ptrOk=()=>st.me&&!st.loading&&!ptrBusy&&window.scrollY<=0&&!document.querySelector('.sheet,.overlay,.modal')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');
+document.addEventListener('touchstart',e=>{ptrY=(e.touches.length===1&&ptrOk()&&!e.target.closest('[data-swipe],.chipscroll'))?e.touches[0].clientY:null;ptrD=0},{passive:true});
+document.addEventListener('touchmove',e=>{if(ptrY==null)return;ptrD=e.touches[0].clientY-ptrY;const el=ptrEl();
+  if(ptrD>8&&window.scrollY<=0){el.textContent=ptrD>=70?'놓으면 새로고침':'당겨서 새로고침';el.style.opacity=String(Math.min(1,ptrD/70));el.style.transform=`translateY(${Math.min(ptrD,90)/3}px)`}else el.style.opacity='0'},{passive:true});
+document.addEventListener('touchend',async()=>{if(ptrY==null)return;const d=ptrD;ptrY=null;ptrD=0;const el=ptrEl();
+  if(d<70){el.style.opacity='0';return}
+  ptrBusy=true;el.textContent='불러오는 중…';el.style.opacity='1';
+  try{await loadData();render();toast('최신 기록을 불러왔어요')}catch(err){toast('새로고침에 실패했어요')}
+  finally{ptrBusy=false;el.style.opacity='0';el.style.transform='none'}},{passive:true});
 function openDay(d){resetHF();st.hf.date=d;st.histFrom='home';go('history')}
 function recordOn(d){if(!confirmDiscard())return;st.draft=newDraft();st.draft.date=d;st.draft.auto=false;go('record')}
 /* 작성 중인 내용(무게·직접 입력 종목·피드백·노트)이 있으면 새로 시작하기 전에 확인 */

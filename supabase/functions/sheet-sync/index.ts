@@ -65,7 +65,7 @@ const q = (tab: string) => `'${tab.replace(/'/g, "''")}'`;
 // ---------- 회원 한 명 동기화 ----------
 async function syncOne(sb: any, link: any) {
   const sid = encodeURIComponent(link.sheet_id), tab = link.tab_name;
-  const meta = await g(`${sid}?fields=sheets.properties(sheetId,title)`);
+  const meta = await g(`${sid}?fields=sheets.properties(sheetId,title,gridProperties)`);
   const sheet = (meta.sheets || []).find((s: any) => s.properties.title === tab);
   if (!sheet) throw new Error(`시트에 '${tab}' 탭이 없어요`);
   const gid = sheet.properties.sheetId;
@@ -152,9 +152,24 @@ async function syncOne(sb: any, link: any) {
     });
   }
   if (ops.append.length) {
-    await g(`${sid}/values/${encodeURIComponent(q(tab) + "!A1")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
-      method: "POST", body: JSON.stringify({ values: ops.append.map((a: any) => rowForLog(a.log, parsed.cols, width)) }),
+    // 표 모양(서식·드롭다운이 있는 빈 행)을 그대로 쓰도록, 마지막 기록 바로 아래 빈 행에 열 순서대로 채운다
+    const delSet = new Set(ops.del as number[]);
+    const delN = delSet.size;
+    let last = parsed.hdr + 1;   // 1부터 시작하는 마지막 데이터 행 (없으면 헤더 행)
+    for (const r of parsed.rows) if (!delSet.has(r.rowNo) && r.rowNo > last) last = r.rowNo;
+    let next = last - [...delSet].filter((r) => r < last).length + 1;
+    const need = next + ops.append.length - 1, have = (sheet.properties.gridProperties?.rowCount ?? 1000) - delN;
+    if (need > have) {
+      await g(`${sid}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ appendDimension: { sheetId: gid, dimension: "ROWS", length: need - have } }] }) });
+    }
+    const rowsData = ops.append.map((a: any) => {
+      const cells = cellsForLog(a.log, parsed.cols);
+      const lo = Math.min(...cells.map((c: any) => c.col)), hi = Math.max(...cells.map((c: any) => c.col));
+      const arr = new Array(hi - lo + 1).fill("");
+      for (const c of cells) arr[c.col - lo] = c.value;
+      return { range: `${q(tab)}!${colLetter(lo)}${next}:${colLetter(hi)}${next++}`, values: [arr] };
     });
+    await g(`${sid}/values:batchUpdate`, { method: "POST", body: JSON.stringify({ valueInputOption: "RAW", data: rowsData }) });
   }
 
   // 3) 맞춘 기록의 해시 저장, 처리한 삭제 표시 정리
