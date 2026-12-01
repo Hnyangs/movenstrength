@@ -302,9 +302,9 @@ const ENVS={
 const PROD_HOSTS=['hnyangs.github.io'];
 const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
-const SHEET_BOT='';   /* 구글 시트 연동용 서비스 계정 이메일 (docs/sheet-sync-setup.md 로 만든 뒤 여기에 넣는다. 비밀 키가 아니라 공개 이메일) */
+const SHEET_BOT='mm-sheet-sync@mm-sheet-516400.iam.gserviceaccount.com';   /* 구글 시트 연동용 서비스 계정 이메일 (docs/sheet-sync-setup.md 로 만든 뒤 여기에 넣는다. 비밀 키가 아니라 공개 이메일) */
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-12-01.1';
+const BUILD='2026-12-01.2';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */

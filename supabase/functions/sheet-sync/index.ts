@@ -70,7 +70,7 @@ async function syncOne(sb: any, link: any) {
   if (!sheet) throw new Error(`시트에 '${tab}' 탭이 없어요`);
   const gid = sheet.properties.sheetId;
 
-  const vr = await g(`${sid}/values/${encodeURIComponent(q(tab) + "!A1:BZ")}?valueRenderOption=FORMATTED_VALUE`);
+  const vr = await g(`${sid}/values/${encodeURIComponent(q(tab))}?valueRenderOption=FORMATTED_VALUE`);   // 탭 전체(표가 오른쪽 열에 있어도 읽는다)
   const values: string[][] = vr.values || [];
   const parsed = parseValues(values);
   if (!parsed) throw new Error("시트에서 Date, Exercise 헤더 행을 찾지 못했어요");
@@ -130,7 +130,14 @@ async function syncOne(sb: any, link: any) {
 
   // 2) 시트 쓰기: 셀 갱신(행 번호가 바뀌기 전) → 행 삭제(아래부터) → 맨 아래에 추가
   const data: { range: string; values: unknown[][] }[] = [];
-  for (const c of idCells) data.push({ range: `${q(tab)}!${colLetter(parsed.cols.id)}${c.rowNo}`, values: [[c.id]] });
+  if (idCells.length) {   // mm_id 열은 한 덩어리로 쓴다 (기존 값은 그대로 두고 새 ID만 채움)
+    const rowsN = Math.max(...idCells.map((c) => c.rowNo)), minRow = Math.min(...idCells.map((c) => c.rowNo));
+    const colV: string[][] = [];
+    for (let r = minRow; r <= rowsN; r++) colV.push([String(values[r - 1]?.[parsed.cols.id] ?? "")]);
+    idCells.forEach((c) => (colV[c.rowNo - minRow] = [c.id]));
+    const L = colLetter(parsed.cols.id);
+    data.push({ range: `${q(tab)}!${L}${minRow}:${L}${rowsN}`, values: colV });
+  }
   for (const u of ops.rowUpdate) {
     for (const cell of cellsForLog(u.log, parsed.cols)) data.push({ range: `${q(tab)}!${colLetter(cell.col)}${u.rowNo}`, values: [[cell.value]] });
   }
