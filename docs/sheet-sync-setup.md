@@ -33,7 +33,8 @@
 2. Edge Function 시크릿 두 개 등록 (Dashboard → Edge Functions → Secrets):
    - `GOOGLE_SA_JSON` = 내려받은 JSON 파일의 **내용 전체**
    - `SYNC_SECRET` = 임의의 긴 문자열(예: 40자 이상 랜덤)
-3. 함수 배포: `supabase functions deploy sheet-sync --no-verify-jwt` (대시보드 편집기로 만든다면 `supabase/functions/sheet-sync/index.ts` 와 `core.mjs` 를 같은 함수에 넣고 **Verify JWT 끄기**)
+3. 함수 배포(대시보드로 하는 경우): Edge Functions → **Deploy a new function → Via Editor**, 이름 `sheet-sync`, 편집기에 `docs/sheet-sync-function.ts`(core+index를 합친 파일; 원본이 바뀌면 `node tests/sheet-sync/build-single.mjs`로 다시 만듦) 내용을 **통째로 붙여 넣고** Deploy → 함수 설정에서 **Verify JWT 끄기**.
+   (CLI로 하는 경우) `supabase functions deploy sheet-sync --no-verify-jwt` (대시보드 편집기로 만든다면 `supabase/functions/sheet-sync/index.ts` 와 `core.mjs` 를 같은 함수에 넣고 **Verify JWT 끄기**)
 4. 5분마다 부르기: Dashboard → Database → Extensions 에서 `pg_cron` 과 `pg_net` 을 켠 뒤 SQL Editor에서 (URL·SECRET은 본인 값으로):
 ```sql
 select cron.schedule('sheet-sync', '*/5 * * * *', $$
