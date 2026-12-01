@@ -96,8 +96,8 @@ t("셀 쓰기: 열 위치에 맞게, Note는 쓰지 않고, 세트가 넘치면 
   const log = L({ k: 1, is_pt: true, sets: [{ w: 40, r: 5 }, { w: 40, r: 5 }, { w: 42.5, r: 4 }, { w: 45, r: 3 }], feedback: "굿" });
   const cells = cellsForLog(log, cols);
   const by = (c) => cells.find((x) => x.col === c)?.value;
-  assert.equal(by(cols.date), "2026-11-20"); assert.equal(by(cols.pt), "PT"); assert.equal(by(cols.id), "id1");
-  assert.equal(by(cols.W[2]), 42.5); assert.equal(by(cols.R[2]), 4);
+  assert.equal(by(cols.date), "2026-11-20(금)"); assert.equal(by(cols.pt), "PT"); assert.equal(by(cols.id), "id1");
+  assert.equal(by(cols.W[2]), "42.5kg"); assert.equal(by(cols.W[0]), "40kg"); assert.equal(by(cols.R[2]), 4);
   assert.ok(String(by(cols.fb)).includes("세트 초과: 45kg×3회"));
   assert.ok(!cells.some((x) => x.col === cols.note));
   const row = rowForLog(log, cols, 14);
@@ -107,5 +107,17 @@ t("줄어든 세트 칸은 비운다", () => {
   const cols = parseValues(sheet()).cols;
   const cells = cellsForLog(L({ k: 1, sets: [{ w: 40, r: 10 }] }), cols);
   assert.equal(cells.find((x) => x.col === cols.R[1]).value, ""); assert.equal(cells.find((x) => x.col === cols.W[1]).value, "");
+});
+t("사용자 시트 모양: 표가 오른쪽 열에 있고, 날짜에 요일이 붙고, 무게가 10kg·-이고, PT 열 머리글이 비어 있다", () => {
+  const lead = new Array(100).fill("");
+  const H2 = [...lead, "Date", "Work", "Exercise", "w1", "w2", "r1", "r2", "", "Feedback", "Note"];
+  const row = (d, w1, r1, pt) => [...lead, d, "가슴", "벤치프레스(플랫)", w1, "-", r1, "12", pt || "", "", ""];
+  const p = parseValues([["제목"], [], [], [], H2, row("2023-07-06(목)", "20kg", "20"), row("2023-07-07(금)", "30kg", "12", "PT")]);
+  assert.equal(p.rows.length, 2); assert.equal(p.cols.date, 100); assert.equal(p.cols.pt, 107);
+  assert.equal(p.rows[0].content.d, "2023-07-06"); assert.deepEqual(p.rows[0].content.s, [[20, 20], [0, 12]]);
+  assert.equal(p.rows[0].content.pt, false); assert.equal(p.rows[1].content.pt, true);
+  const cells = cellsForLog({ id: "z", log_date: "2026-12-01", part: "가슴", exercise: "푸쉬업", sets: [{ w: 0, r: 15 }], feedback: "", is_pt: true }, p.cols);
+  assert.equal(cells.find((x) => x.col === 100).value, "2026-12-01(화)"); assert.equal(cells.find((x) => x.col === p.cols.W[0]).value, "-");
+  assert.equal(cells.find((x) => x.col === 107).value, "PT");
 });
 console.log(`\n${n}개 통과`);

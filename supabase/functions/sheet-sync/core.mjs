@@ -54,6 +54,12 @@ export function normDate(v) {
   return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+// 시트의 날짜 표기(2026-12-01(화))에 맞춰 쓴다
+export function fmtDate(d) {
+  const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return String(d || "");
+  return `${m[0]}(${"일월화수목금토"[new Date(+m[1], +m[2] - 1, +m[3]).getDay()]})`;
+}
 export function colLetter(i) {   // 0 → A
   let s = ""; i += 1;
   while (i > 0) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); }
@@ -69,9 +75,13 @@ export function parseValues(values) {
   const find = (...n) => H.findIndex((h) => n.includes(h));
   const W = [], R = [];
   H.forEach((h, i) => { let m = h.match(/^w(\d+)$/); if (m) W[+m[1] - 1] = i; m = h.match(/^r(\d+)$/); if (m) R[+m[1] - 1] = i; });
+  // pt 열: 머리글이 'pt'인 열. 머리글이 비어 있으면(마지막 r 열과 Feedback 사이의 이름 없는 열) 그 열을 PT 표시 열로 본다
+  let ptCol = find("pt");
+  const lastR = Math.max(-1, ...R.map((x, i) => (x == null ? -1 : x))), fbCol = find("feedback", "피드백");
+  if (ptCol < 0 && lastR >= 0 && fbCol > lastR + 1 && H[lastR + 1] === "") ptCol = lastR + 1;
   const cols = {
     date: find("date", "날짜"), part: find("work", "부위"), ex: find("exercise", "운동"),
-    pt: find("pt"), fb: find("feedback", "피드백"), note: find("note", "노트"), id: find(MM_ID), W, R,
+    pt: ptCol, fb: fbCol, note: find("note", "노트"), id: find(MM_ID), W, R,
     width: H.length,
   };
   const rows = [];
@@ -106,11 +116,11 @@ export function parseValues(values) {
 export function cellsForLog(log, cols) {
   const c = logContent(log), cells = [];   // [{col, value}]
   const put = (col, value) => { if (col != null && col >= 0) cells.push({ col, value }); };
-  put(cols.date, c.d); put(cols.part, c.p); put(cols.ex, c.e); put(cols.pt, c.pt ? "PT" : ""); put(cols.fb, c.f);
+  put(cols.date, fmtDate(c.d)); put(cols.part, c.p); put(cols.ex, c.e); put(cols.pt, c.pt ? "PT" : ""); put(cols.fb, c.f);
   const maxSets = cols.R.filter((x) => x != null).length;
   let extra = "";
   c.s.forEach(([w, r], i) => {
-    if (i < maxSets) { put(cols.W[i], w > 0 ? w : ""); put(cols.R[i], r); }
+    if (i < maxSets) { put(cols.W[i], w > 0 ? `${w}kg` : "-"); put(cols.R[i], r); }   // 시트 표기: 10kg / 맨몸은 -
     else extra += (extra ? ", " : "") + `${w > 0 ? w + "kg×" : ""}${r}회`;
   });
   for (let i = c.s.length; i < maxSets; i++) { put(cols.W[i], ""); put(cols.R[i], ""); }   // 줄어든 세트 칸은 비운다
