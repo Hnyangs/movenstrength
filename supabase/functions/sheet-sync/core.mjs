@@ -84,12 +84,12 @@ export function parseValues(values) {
     pt: ptCol, fb: fbCol, note: find("note", "노트"), id: find(MM_ID), W, R,
     width: H.length,
   };
-  const rows = [];
+  const rows = [], skippedIds = [];
   for (let i = hi + 1; i < values.length; i++) {
     const r = values[i] || [];
     const cell = (c) => (c >= 0 ? String(r[c] ?? "").trim() : "");
     const date = normDate(cell(cols.date)), ex = cell(cols.ex), part = cell(cols.part);
-    if (!date || !ex || !part) continue;
+    if (!date || !ex || !part) { if (cell(cols.id)) skippedIds.push(cell(cols.id)); continue; }   // 내용이 비어 있어도 ID가 있으면 '지운 행'으로 보지 않는다
     const sets = [], memo = [];
     for (let k = 0; k < R.length; k++) {
       if (R[k] == null) continue;
@@ -100,7 +100,7 @@ export function parseValues(values) {
       if (/^\d+(?:\.\d+)?\s*(kg)?$/i.test(w)) wt = parseFloat(w); else if (w && w !== "-") memo.push(w);
       sets.push({ w: wt, r: mm ? Math.round(parseFloat(mm[0])) : 0 });
     }
-    if (!sets.length) continue;
+    if (!sets.length) { if (cell(cols.id)) skippedIds.push(cell(cols.id)); continue; }
     let fb = cell(cols.fb).replace(/[\x00-\x08]/g, "");
     if (memo.length) fb = (fb ? fb + " " : "") + "[무게메모: " + memo.join(", ") + "]";
     rows.push({
@@ -109,7 +109,7 @@ export function parseValues(values) {
       note: cell(cols.note).replace(/[\x00-\x08]/g, ""),
     });
   }
-  return { hdr: hi, header: values[hi], cols, rows };
+  return { hdr: hi, header: values[hi], cols, rows, skippedIds };
 }
 
 // 믓 기록 → 시트 셀 값들 (열 위치는 헤더에 맞춤). Note는 건드리지 않는다.
@@ -137,13 +137,14 @@ export function rowForLog(log, cols, width) {
 
 // ---- 한 번의 동기화 계획 ----
 // parsed: parseValues 결과 / logs: 회원의 DB 기록 전부 / tombstones: [{log_id}] / opts.hasTrainer: 담당 트레이너 유무
-export function plan({ parsed, logs, tombstones = [], hasTrainer = false }) {
+export function plan({ parsed, logs, tombstones = [], hasTrainer = false, deleteFromSheet = true }) {
   const byId = new Map(logs.map((l) => [l.id, l]));
   const byKey = new Map();
   for (const l of logs) { const k = dedupeKey(logContent(l)); (byKey.get(k) || byKey.set(k, []).get(k)).push(l); }
   const dead = new Set(tombstones.map((t) => t.log_id));
   const used = new Set();
-  const ops = { dbInsert: [], dbUpdate: [], dbHash: [], rowUpdate: [], append: [], del: [], idCells: [], stats: {} };
+  const ops = { dbInsert: [], dbUpdate: [], dbDelete: [], dbHash: [], rowUpdate: [], append: [], del: [], idCells: [], stats: {} };
+  for (const id of parsed.skippedIds || []) used.add(id);
 
   for (const row of parsed.rows) {
     const h = contentHash(row.content);
@@ -174,9 +175,17 @@ export function plan({ parsed, logs, tombstones = [], hasTrainer = false }) {
     if (used.has(l.id)) continue;
     if (dead.has(l.id)) continue;
     const dbH = contentHash(logContent(l));
-    if (l.sheet_hash && l.sheet_hash === dbH) continue;   // 이미 맞춘 기록인데 시트에서 행이 사라진 경우는 다시 만들지 않는다
+    if (l.sheet_hash && l.sheet_hash === dbH) {   // 이미 시트와 맞춘 기록(그 뒤 믓에서 안 바꿈)인데 시트에서 행이 사라졌다 → 시트에서 지운 것이므로 믓에서도 지운다
+      if (deleteFromSheet && parsed.rows.length > 0) ops.dbDelete.push(l.id);
+      continue;
+    }
     ops.append.push({ log: l, hash: dbH });
   }
-  ops.stats = { insert: ops.dbInsert.length, update: ops.dbUpdate.length, rowUpdate: ops.rowUpdate.length, append: ops.append.length, del: ops.del.length, link: ops.idCells.length };
+  // 안전장치: 한 번에 너무 많이 지워지면(시트가 잘못 읽힌 경우 등) 지우지 않고 알린다
+  const synced = logs.filter((l) => l.sheet_hash).length;
+  const limit = Math.max(5, Math.ceil(synced * 0.1));
+  let blocked = 0;
+  if (ops.dbDelete.length > limit) { blocked = ops.dbDelete.length; ops.dbDelete = []; }
+  ops.stats = { delDb: ops.dbDelete.length, blocked, insert: ops.dbInsert.length, update: ops.dbUpdate.length, rowUpdate: ops.rowUpdate.length, append: ops.append.length, del: ops.del.length, link: ops.idCells.length };
   return ops;
 }
