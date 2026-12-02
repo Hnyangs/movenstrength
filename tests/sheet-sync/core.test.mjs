@@ -96,10 +96,20 @@ t("시트에서 지운 행은 믓에서도 지운다(이미 맞춘 기록만)", 
   assert.equal(o.append.length, 1); assert.equal(o.append[0].log.id, "id3");   // 시트에 아직 없는 새 기록은 추가
   assert.equal(o.stats.delDb, 1);
 });
-t("내용을 비운 행(ID는 남음)은 지운 행으로 보지 않는다", () => {
+t("내용을 일부만 비운 행(ID는 남음)은 편집 중일 수 있어 지우지 않는다", () => {
+  const l = L({ k: 1 }); l.sheet_hash = contentHash(logContent(l));
+  const o = plan({ parsed: parseValues(sheet(["", "2026-11-20", "가슴", "", "40", "10", "", "", "", "", "", "", "", "id1"])), logs: [l, L({ k: 9 })] });
+  assert.equal(o.dbDelete.length, 0);
+});
+t("데이터 칸을 전부 비우고 ID만 남은 행은 삭제로 보고 ID 칸도 비운다", () => {
   const l = L({ k: 1 }); l.sheet_hash = contentHash(logContent(l));
   const o = plan({ parsed: parseValues(sheet(["", "", "", "", "", "", "", "", "", "", "", "", "", "id1"])), logs: [l, L({ k: 9 })] });
-  assert.equal(o.dbDelete.length, 0);
+  assert.deepEqual(o.dbDelete, ["id1"]); assert.deepEqual(o.idCells, [{ rowNo: 3, id: "" }]); assert.equal(o.stats.link, 0);
+});
+t("전부 비운 행이라도 앱에서 고친 기록이면 지우지 않고 앱 내용을 다시 쓴다", () => {
+  const l = L({ k: 1 }); l.sheet_hash = "옛해시";
+  const o = plan({ parsed: parseValues(sheet(["", "", "", "", "", "", "", "", "", "", "", "", "", "id1"])), logs: [l] });
+  assert.equal(o.dbDelete.length, 0); assert.equal(o.rowUpdate.length, 1);
 });
 t("믓에서 고친 기록은 시트에서 행이 사라져도 지우지 않고 다시 시트에 쓴다", () => {
   const l = L({ k: 1 }); l.sheet_hash = "옛해시";
