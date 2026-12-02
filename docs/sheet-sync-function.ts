@@ -88,12 +88,12 @@ function parseValues(values) {
     pt: ptCol, fb: fbCol, note: find("note", "노트"), id: find(MM_ID), W, R,
     width: H.length,
   };
-  const rows = [];
+  const rows = [], skippedIds = [];
   for (let i = hi + 1; i < values.length; i++) {
     const r = values[i] || [];
     const cell = (c) => (c >= 0 ? String(r[c] ?? "").trim() : "");
     const date = normDate(cell(cols.date)), ex = cell(cols.ex), part = cell(cols.part);
-    if (!date || !ex || !part) continue;
+    if (!date || !ex || !part) { if (cell(cols.id)) skippedIds.push(cell(cols.id)); continue; }   // 내용이 비어 있어도 ID가 있으면 '지운 행'으로 보지 않는다
     const sets = [], memo = [];
     for (let k = 0; k < R.length; k++) {
       if (R[k] == null) continue;
@@ -104,7 +104,7 @@ function parseValues(values) {
       if (/^\d+(?:\.\d+)?\s*(kg)?$/i.test(w)) wt = parseFloat(w); else if (w && w !== "-") memo.push(w);
       sets.push({ w: wt, r: mm ? Math.round(parseFloat(mm[0])) : 0 });
     }
-    if (!sets.length) continue;
+    if (!sets.length) { if (cell(cols.id)) skippedIds.push(cell(cols.id)); continue; }
     let fb = cell(cols.fb).replace(/[\x00-\x08]/g, "");
     if (memo.length) fb = (fb ? fb + " " : "") + "[무게메모: " + memo.join(", ") + "]";
     rows.push({
@@ -113,7 +113,7 @@ function parseValues(values) {
       note: cell(cols.note).replace(/[\x00-\x08]/g, ""),
     });
   }
-  return { hdr: hi, header: values[hi], cols, rows };
+  return { hdr: hi, header: values[hi], cols, rows, skippedIds };
 }
 
 // 믓 기록 → 시트 셀 값들 (열 위치는 헤더에 맞춤). Note는 건드리지 않는다.
@@ -141,13 +141,14 @@ function rowForLog(log, cols, width) {
 
 // ---- 한 번의 동기화 계획 ----
 // parsed: parseValues 결과 / logs: 회원의 DB 기록 전부 / tombstones: [{log_id}] / opts.hasTrainer: 담당 트레이너 유무
-function plan({ parsed, logs, tombstones = [], hasTrainer = false }) {
+function plan({ parsed, logs, tombstones = [], hasTrainer = false, deleteFromSheet = true }) {
   const byId = new Map(logs.map((l) => [l.id, l]));
   const byKey = new Map();
   for (const l of logs) { const k = dedupeKey(logContent(l)); (byKey.get(k) || byKey.set(k, []).get(k)).push(l); }
   const dead = new Set(tombstones.map((t) => t.log_id));
   const used = new Set();
-  const ops = { dbInsert: [], dbUpdate: [], dbHash: [], rowUpdate: [], append: [], del: [], idCells: [], stats: {} };
+  const ops = { dbInsert: [], dbUpdate: [], dbDelete: [], dbHash: [], rowUpdate: [], append: [], del: [], idCells: [], stats: {} };
+  for (const id of parsed.skippedIds || []) used.add(id);
 
   for (const row of parsed.rows) {
     const h = contentHash(row.content);
@@ -178,10 +179,18 @@ function plan({ parsed, logs, tombstones = [], hasTrainer = false }) {
     if (used.has(l.id)) continue;
     if (dead.has(l.id)) continue;
     const dbH = contentHash(logContent(l));
-    if (l.sheet_hash && l.sheet_hash === dbH) continue;   // 이미 맞춘 기록인데 시트에서 행이 사라진 경우는 다시 만들지 않는다
+    if (l.sheet_hash && l.sheet_hash === dbH) {   // 이미 시트와 맞춘 기록(그 뒤 믓에서 안 바꿈)인데 시트에서 행이 사라졌다 → 시트에서 지운 것이므로 믓에서도 지운다
+      if (deleteFromSheet && parsed.rows.length > 0) ops.dbDelete.push(l.id);
+      continue;
+    }
     ops.append.push({ log: l, hash: dbH });
   }
-  ops.stats = { insert: ops.dbInsert.length, update: ops.dbUpdate.length, rowUpdate: ops.rowUpdate.length, append: ops.append.length, del: ops.del.length, link: ops.idCells.length };
+  // 안전장치: 한 번에 너무 많이 지워지면(시트가 잘못 읽힌 경우 등) 지우지 않고 알린다
+  const synced = logs.filter((l) => l.sheet_hash).length;
+  const limit = Math.max(5, Math.ceil(synced * 0.1));
+  let blocked = 0;
+  if (ops.dbDelete.length > limit) { blocked = ops.dbDelete.length; ops.dbDelete = []; }
+  ops.stats = { delDb: ops.dbDelete.length, blocked, insert: ops.dbInsert.length, update: ops.dbUpdate.length, rowUpdate: ops.rowUpdate.length, append: ops.append.length, del: ops.del.length, link: ops.idCells.length };
   return ops;
 }
 
@@ -320,6 +329,12 @@ async function syncOne(sb: any, link: any) {
     if (error) throw new Error("믓 기록 수정 실패: " + error.message);
   }
   for (const h of ops.dbHash) await sb.from("workout_logs").update({ sheet_hash: h.hash }).eq("id", h.id);
+  // 시트에서 지운 행 → 믓 기록 삭제 (삭제 트리거가 남기는 표시는 아래에서 정리된다)
+  for (let i = 0; i < ops.dbDelete.length; i += 200) {
+    const { error } = await sb.from("workout_logs").delete().in("id", ops.dbDelete.slice(i, i + 200));
+    if (error) throw new Error("믓 기록 삭제 실패: " + error.message);
+  }
+  if (ops.dbDelete.length) await sb.from("sheet_tombstones").delete().in("log_id", ops.dbDelete);
 
   // 2) 시트 쓰기: 셀 갱신(행 번호가 바뀌기 전) → 행 삭제(아래부터) → 맨 아래에 추가
   const data: { range: string; values: unknown[][] }[] = [];
@@ -393,7 +408,7 @@ Deno.serve(async (req) => {
       if (!got?.length) { out.push({ member_id: link.member_id, skipped: "다른 동기화가 진행 중" }); continue; }
       try {
         const stats = await syncOne(sb, link);
-        await sb.from("sheet_links").update({ last_sync_at: new Date().toISOString(), last_error: null, last_stats: stats, lock_until: null }).eq("member_id", link.member_id);
+        await sb.from("sheet_links").update({ last_sync_at: new Date().toISOString(), last_error: stats.blocked ? `시트에서 ${stats.blocked}건이 한꺼번에 사라져 지우지 않았어요. 시트를 확인해 주세요` : null, last_stats: stats, lock_until: null }).eq("member_id", link.member_id);
         out.push({ member_id: link.member_id, ok: true, stats });
       } catch (e) {
         const msg = String((e as Error).message || e).slice(0, 300);

@@ -133,6 +133,12 @@ async function syncOne(sb: any, link: any) {
     if (error) throw new Error("믓 기록 수정 실패: " + error.message);
   }
   for (const h of ops.dbHash) await sb.from("workout_logs").update({ sheet_hash: h.hash }).eq("id", h.id);
+  // 시트에서 지운 행 → 믓 기록 삭제 (삭제 트리거가 남기는 표시는 아래에서 정리된다)
+  for (let i = 0; i < ops.dbDelete.length; i += 200) {
+    const { error } = await sb.from("workout_logs").delete().in("id", ops.dbDelete.slice(i, i + 200));
+    if (error) throw new Error("믓 기록 삭제 실패: " + error.message);
+  }
+  if (ops.dbDelete.length) await sb.from("sheet_tombstones").delete().in("log_id", ops.dbDelete);
 
   // 2) 시트 쓰기: 셀 갱신(행 번호가 바뀌기 전) → 행 삭제(아래부터) → 맨 아래에 추가
   const data: { range: string; values: unknown[][] }[] = [];
@@ -206,7 +212,7 @@ Deno.serve(async (req) => {
       if (!got?.length) { out.push({ member_id: link.member_id, skipped: "다른 동기화가 진행 중" }); continue; }
       try {
         const stats = await syncOne(sb, link);
-        await sb.from("sheet_links").update({ last_sync_at: new Date().toISOString(), last_error: null, last_stats: stats, lock_until: null }).eq("member_id", link.member_id);
+        await sb.from("sheet_links").update({ last_sync_at: new Date().toISOString(), last_error: stats.blocked ? `시트에서 ${stats.blocked}건이 한꺼번에 사라져 지우지 않았어요. 시트를 확인해 주세요` : null, last_stats: stats, lock_until: null }).eq("member_id", link.member_id);
         out.push({ member_id: link.member_id, ok: true, stats });
       } catch (e) {
         const msg = String((e as Error).message || e).slice(0, 300);

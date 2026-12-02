@@ -52,7 +52,7 @@ t("동기화 후에는 아무 일도 없다(멱등)", () => {
   const l = L({ k: 1 }); l.sheet_hash = contentHash(logContent(l));
   const p = parseValues(sheet(["", "2026-11-20", "가슴", "벤치프레스", "40", "10", "40", "8", "", "", "", "", "", "id1"]));
   const o = plan({ parsed: p, logs: [l] });
-  assert.deepEqual(o.stats, { insert: 0, update: 0, rowUpdate: 0, append: 0, del: 0, link: 0 });
+  assert.deepEqual(o.stats, { delDb: 0, blocked: 0, insert: 0, update: 0, rowUpdate: 0, append: 0, del: 0, link: 0 });
 });
 t("앱에서만 고쳤으면 시트 행을 갱신(rowUpdate)", () => {
   const l = L({ k: 1 }); l.sheet_hash = contentHash(logContent(l));
@@ -86,6 +86,35 @@ t("시트에서 행을 지워도 믓 기록은 남고, 이미 맞춘 기록은 �
   const l = L({ k: 1 }); l.sheet_hash = contentHash(logContent(l));
   const o = plan({ parsed: parseValues(sheet()), logs: [l] });
   assert.equal(o.append.length, 0); assert.equal(o.dbInsert.length, 0);
+});
+t("시트에서 지운 행은 믓에서도 지운다(이미 맞춘 기록만)", () => {
+  const keep = L({ k: 1 }), gone = L({ k: 2, exercise: "스쿼트", part: "하체" }), fresh = L({ k: 3, exercise: "데드", part: "등" });
+  keep.sheet_hash = contentHash(logContent(keep)); gone.sheet_hash = contentHash(logContent(gone));
+  const row = ["", "2026-11-20", "가슴", "벤치프레스", "40", "10", "40", "8", "", "", "", "", "", "id1"];
+  const o = plan({ parsed: parseValues(sheet(row)), logs: [keep, gone, fresh] });
+  assert.deepEqual(o.dbDelete, ["id2"]);                       // 맞춘 적 있고 시트에서 사라진 기록만
+  assert.equal(o.append.length, 1); assert.equal(o.append[0].log.id, "id3");   // 시트에 아직 없는 새 기록은 추가
+  assert.equal(o.stats.delDb, 1);
+});
+t("내용을 비운 행(ID는 남음)은 지운 행으로 보지 않는다", () => {
+  const l = L({ k: 1 }); l.sheet_hash = contentHash(logContent(l));
+  const o = plan({ parsed: parseValues(sheet(["", "", "", "", "", "", "", "", "", "", "", "", "", "id1"])), logs: [l, L({ k: 9 })] });
+  assert.equal(o.dbDelete.length, 0);
+});
+t("믓에서 고친 기록은 시트에서 행이 사라져도 지우지 않고 다시 시트에 쓴다", () => {
+  const l = L({ k: 1 }); l.sheet_hash = "옛해시";
+  const o = plan({ parsed: parseValues(sheet(["", "2026-11-20", "등", "로우", "10", "10", "", "", "", "", "", "", "", "남의id"])), logs: [l] });
+  assert.equal(o.dbDelete.length, 0); assert.equal(o.append.length, 1);
+});
+t("한 번에 너무 많이 사라지면 지우지 않고 알린다", () => {
+  const logs = Array.from({ length: 40 }, (_, i) => { const l = L({ k: i + 10, log_date: "2026-10-" + String(i % 28 + 1).padStart(2, "0") }); l.sheet_hash = contentHash(logContent(l)); return l; });
+  const keepRow = ["", "2026-01-01", "가슴", "벤치프레스", "40", "10", "", "", "", "", "", "", "", "id999"];
+  const o = plan({ parsed: parseValues(sheet(keepRow)), logs });
+  assert.equal(o.dbDelete.length, 0); assert.ok(o.stats.blocked >= 39);
+});
+t("시트가 비어 있으면(읽기 실패 등) 아무것도 지우지 않는다", () => {
+  const l = L({ k: 1 }); l.sheet_hash = contentHash(logContent(l));
+  assert.equal(plan({ parsed: parseValues(sheet()), logs: [l] }).dbDelete.length, 0);
 });
 t("낯선 mm_id 행은 건드리지 않는다", () => {
   const o = plan({ parsed: parseValues(sheet(["", "2026-11-20", "가슴", "벤치프레스", "40", "10", "", "", "", "", "", "", "", "남의id"])), logs: [] });
