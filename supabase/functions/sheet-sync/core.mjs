@@ -84,12 +84,20 @@ export function parseValues(values) {
     pt: ptCol, fb: fbCol, note: find("note", "노트"), id: find(MM_ID), W, R,
     width: H.length,
   };
-  const rows = [], skippedIds = [];
+  const rows = [], skippedIds = [], cleared = [];
   for (let i = hi + 1; i < values.length; i++) {
     const r = values[i] || [];
     const cell = (c) => (c >= 0 ? String(r[c] ?? "").trim() : "");
     const date = normDate(cell(cols.date)), ex = cell(cols.ex), part = cell(cols.part);
-    if (!date || !ex || !part) { if (cell(cols.id)) skippedIds.push(cell(cols.id)); continue; }   // 내용이 비어 있어도 ID가 있으면 '지운 행'으로 보지 않는다
+    if (!date || !ex || !part) {
+      const id = cell(cols.id);
+      if (id) {
+        // 데이터 칸이 전부 비어 있고 ID만 남은 행 = 내용을 지운 행(서식만 남은 빈 행). 일부만 비어 있으면 편집 중일 수 있으니 건드리지 않는다
+        const data = [cols.date, cols.part, cols.ex, cols.pt, cols.fb, ...W, ...R].filter((c) => c != null && c >= 0);
+        if (data.every((c) => !cell(c))) cleared.push({ id, rowNo: i + 1 }); else skippedIds.push(id);
+      }
+      continue;
+    }
     const sets = [], memo = [];
     for (let k = 0; k < R.length; k++) {
       if (R[k] == null) continue;
@@ -109,7 +117,7 @@ export function parseValues(values) {
       note: cell(cols.note).replace(/[\x00-\x08]/g, ""),
     });
   }
-  return { hdr: hi, header: values[hi], cols, rows, skippedIds };
+  return { hdr: hi, header: values[hi], cols, rows, skippedIds, cleared };
 }
 
 // 믓 기록 → 시트 셀 값들 (열 위치는 헤더에 맞춤). Note는 건드리지 않는다.
@@ -146,6 +154,16 @@ export function plan({ parsed, logs, tombstones = [], hasTrainer = false, delete
   const ops = { dbInsert: [], dbUpdate: [], dbDelete: [], dbHash: [], rowUpdate: [], append: [], del: [], idCells: [], stats: {} };
   for (const id of parsed.skippedIds || []) used.add(id);
 
+  // 내용을 비운 행: 앱에서 안 고친 기록이면 삭제로 보고(ID 칸도 비워 행을 재사용), 앱에서 고친 기록이면 앱 내용을 다시 쓴다
+  for (const c of parsed.cleared || []) {
+    const log = byId.get(c.id);
+    if (!log) continue;
+    used.add(log.id);
+    const dbH = contentHash(logContent(log));
+    if (log.sheet_hash && log.sheet_hash === dbH) {
+      if (deleteFromSheet) { ops.dbDelete.push(log.id); ops.idCells.push({ rowNo: c.rowNo, id: "" }); }
+    } else ops.rowUpdate.push({ rowNo: c.rowNo, log, hash: dbH });
+  }
   for (const row of parsed.rows) {
     const h = contentHash(row.content);
     if (row.mmId && dead.has(row.mmId)) { ops.del.push(row.rowNo); used.add(row.mmId); continue; }   // 믓에서 지운 기록 → 시트 행 삭제
@@ -185,7 +203,7 @@ export function plan({ parsed, logs, tombstones = [], hasTrainer = false, delete
   const synced = logs.filter((l) => l.sheet_hash).length;
   const limit = Math.max(5, Math.ceil(synced * 0.1));
   let blocked = 0;
-  if (ops.dbDelete.length > limit) { blocked = ops.dbDelete.length; ops.dbDelete = []; }
-  ops.stats = { delDb: ops.dbDelete.length, blocked, insert: ops.dbInsert.length, update: ops.dbUpdate.length, rowUpdate: ops.rowUpdate.length, append: ops.append.length, del: ops.del.length, link: ops.idCells.length };
+  if (ops.dbDelete.length > limit) { blocked = ops.dbDelete.length; ops.dbDelete = []; ops.idCells = ops.idCells.filter((c) => c.id); }   // 중단하면 ID 칸도 그대로 둔다
+  ops.stats = { delDb: ops.dbDelete.length, blocked, insert: ops.dbInsert.length, update: ops.dbUpdate.length, rowUpdate: ops.rowUpdate.length, append: ops.append.length, del: ops.del.length, link: ops.idCells.filter((c) => c.id).length };
   return ops;
 }
