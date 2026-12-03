@@ -304,7 +304,7 @@ const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 const SHEET_BOT='mm-sheet-sync@mm-sheet-516400.iam.gserviceaccount.com';   /* 구글 시트 연동용 서비스 계정 이메일 (docs/sheet-sync-setup.md 로 만든 뒤 여기에 넣는다. 비밀 키가 아니라 공개 이메일) */
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-12-03.1';
+const BUILD='2026-12-03.2';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -1353,9 +1353,9 @@ function sheetCard(){
   <div class="small" style="margin-top:10px"><b>1.</b> 구글 시트 오른쪽 위 <b>공유</b>를 눌러, 아래 이메일을 <b>편집자</b>로 추가해 주세요</div>
   <div class="botmail">${SHEET_BOT?esc(SHEET_BOT):'운영자 설정이 필요해요 (서비스 계정 이메일 미등록)'}</div>
   ${SHEET_BOT?`<button class="btn ghost sm" style="margin-top:8px" onclick="copyBot()">${ico('copy',16)} 이메일 복사</button>`:''}
-  <div class="small" style="margin-top:14px"><b>2.</b> 시트 주소와 탭 이름을 입력하고 연동하기를 눌러 주세요</div>
-  <label class="lbl" for="sl-id">시트 주소 또는 ID</label><input id="sl-id" class="input" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(l?.sheet_id||'')}" autocomplete="off" spellcheck="false">
-  <label class="lbl" for="sl-tab">탭 이름</label><input id="sl-tab" class="input" value="${esc(l?.tab_name||'운동 기록')}" autocomplete="off">
+  <div class="small" style="margin-top:14px"><b>2.</b> 시트 파일 주소와 아래쪽 탭 이름을 입력하고 연동하기를 눌러 주세요</div>
+  <label class="lbl" for="sl-id">구글 시트 파일 주소</label><div class="small muted">시트를 연 브라우저 주소창의 주소를 그대로 붙여 넣으세요</div><input id="sl-id" class="input" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(l?.sheet_id||'')}" autocomplete="off" spellcheck="false">
+  <label class="lbl" for="sl-tab">시트 화면 아래쪽 탭 이름</label><div class="small muted">파일 이름이 아니라, 시트 맨 아래에 보이는 탭의 이름이에요 (새 시트는 보통 “시트1”). 글자·띄어쓰기·괄호까지 똑같이 적어 주세요</div><input id="sl-tab" class="input" value="${esc(l?.tab_name||'')}" autocomplete="off">
   <button class="btn primary" onclick="saveSheetLink()">${l?'저장하기':'연동하기'}</button>
   ${l?sheetStatus(l,true)+`<div class="row" style="margin-top:8px"><button class="btn sm" onclick="toggleSheetLink()">${l.enabled?'잠시 끄기':'다시 켜기'}</button><button class="btn sm danger" onclick="removeSheetLink()">연동 해제</button></div>`:''}</div>`}
 function copyBot(){const t=SHEET_BOT;
@@ -1364,7 +1364,7 @@ function copyBot(){const t=SHEET_BOT;
 function saveSheetLink(){return run(async()=>{
   const id=sheetIdOf($('#sl-id').value),tab=$('#sl-tab').value.trim();
   if(!id)return invalid('#sl-id','구글 시트 주소(또는 ID)를 확인해 주세요');
-  if(!tab)return invalid('#sl-tab','탭 이름을 입력해 주세요');
+  if(!tab)return invalid('#sl-tab','시트 아래쪽 탭 이름을 입력해 주세요');
   ok(await sb.from('sheet_links').upsert({member_id:st.sel.id,sheet_id:id,tab_name:tab,enabled:true,last_error:null},{onConflict:'member_id'}));
   await loadData();render();toast('연동을 저장했어요. 몇 분 안에 첫 동기화가 돼요');
 })}
