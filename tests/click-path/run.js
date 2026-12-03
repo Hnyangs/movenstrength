@@ -107,7 +107,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await open(b);await p.click('nav >> text=기록');await pick(p,0,'벤치프레스','벤치');
  check('013 회원: 메모는 처음부터 입력칸 1개 (버튼 아님)',(await p.locator('textarea').count())===1&&(await p.locator('label[for=rec-fb-0]').innerText()).trim()==='메모'&&(await p.locator('text=+ 메모 추가').count())===0);
  p=await openT(b);
- check('022 트레이너 탭바: 홈·회원·기록·일정·마이',(await p.locator('nav button').allInnerTexts()).map(x=>x.trim()).join()==='홈,회원,기록,일정,마이');
+ check('022 트레이너 탭바: 홈·기록·일정·마이',(await p.locator('nav button').allInnerTexts()).map(x=>x.trim()).join()==='홈,기록,일정,마이');
  await p.evaluate(()=>{__DB.pt_schedules.push({id:'t9',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(100);await p.locator('.pb').first().click();await p.click('text=수업 기록하기');await p.waitForTimeout(250);
  check('022 PT 시트의 수업 기록하기 → 기록 화면, 탭은 기록',(await p.locator('main h2').innerText())==='수업 기록'&&(await p.locator('nav button.on').innerText()).trim()==='기록');
@@ -228,7 +228,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await openT(b);await p.evaluate(()=>{__DB.profiles.find(x=>x.id==='m1').trainer_id=null;__DB.profiles.find(x=>x.id==='m1').former_trainer_id='u1';__DB.pt_schedules.push({id:'f1',member_id:'m1',trainer_id:'u1',pt_date:today(),pt_time:'10:00',goal:'',status:'scheduled'});return loadData().then(()=>render())});
  const fm=await p.evaluate(()=>({n:st.members.length,former:st.members[0]?.former,act:activeMembers().length}));
  check('033 연결이 해제된 회원도 트레이너 회원 목록에 남음(연결 해제 표시)',fm.n===1&&fm.former===true&&fm.act===0,JSON.stringify(fm));
- await p.click('nav >> text=회원');await p.waitForTimeout(100);await p.selectOption('main select',{index:1});await p.waitForTimeout(200);
+ await p.click('nav >> text=마이');await p.click('main >> text=회원 관리');await p.waitForTimeout(100);await p.selectOption('main select',{index:1});await p.waitForTimeout(200);
  const mp=await p.locator('main').innerText();
  check('033 회원: 연결 해제 안내 + 수업 기록 버튼만(인바디 없음)',mp.includes('연결이 해제된 회원')&&mp.includes('수업 기록')&&!(await p.locator('main button:has-text("인바디")').count()));
  await p.click('nav >> text=홈');await p.waitForTimeout(80);
@@ -392,8 +392,9 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  const hr=await p.evaluate(()=>({n:st.draft.items.length,hint:st.draft.items[0].hint,sets:st.draft.items[0].sets.length,w:st.draft.items[0].sets[0].w}));
  check('049 재활 추천으로 시작하면 블록 5개, 안내(통증 없는 범위), 2세트, 무게 비움',hr.n===5&&hr.hint.includes('통증')&&hr.sets===2&&hr.w==='',JSON.stringify(hr));
  // 050 구글 시트 연동 카드
- p=await openT(b);await p.click('nav >> text=회원');await p.waitForTimeout(150);await p.selectOption('main select',{index:1});await p.waitForTimeout(250);
+ p=await openT(b);await p.click('nav >> text=마이');await p.click('main >> text=회원 관리');await p.waitForTimeout(150);await p.selectOption('main select',{index:1});await p.waitForTimeout(250);
  check('050 트레이너 회원 탭에 구글 시트 연동 카드(시트 하나 = 회원 한 명 안내)',(await p.locator('main').innerText()).includes('구글 시트 연동')&&(await p.locator('main').innerText()).includes('시트 하나 = 회원 한 명'));
+ check('050 연동 카드에 편집자로 공유할 이메일과 복사 버튼이 보임',(await p.locator('.botmail').innerText()).includes('iam.gserviceaccount.com')&&(await p.locator('button:has-text("이메일 복사")').count())===1);
  await p.fill('#sl-id','https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit#gid=0');await p.click('main button:has-text("연동하기")');await p.waitForTimeout(250);
  const sl=await p.evaluate(()=>__DB.sheet_links[0]);
  check('050 주소에서 시트 ID를 뽑아 저장(기본 탭 운동 기록, 켜짐)',sl&&sl.sheet_id==='1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'&&sl.tab_name==='운동 기록'&&sl.enabled===true&&sl.member_id==='m1',JSON.stringify(sl));
@@ -403,8 +404,15 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.fill('#sl-id','잘못된 값');await p.click('main button:has-text("저장하기") >> nth=-1').catch(()=>{});
  p.once('dialog',d=>d.accept());await p.click('main button:has-text("연동 해제")');await p.waitForTimeout(250);
  check('050 연동 해제하면 삭제됨',(await p.evaluate(()=>__DB.sheet_links.length))===0);
+ // 056 트레이너 회원 관리는 마이 안에 있다(하단 탭에는 없음)
+ p=await openT(b);
+ check('056 트레이너 하단 탭: 홈·기록·일정·마이 (회원 탭 없음)',(await p.locator('nav button').allInnerTexts()).map(x=>x.trim()).join()==='홈,기록,일정,마이');
+ await p.click('nav >> text=마이');await p.click('main >> text=회원 관리');await p.waitForTimeout(120);
+ check('056 마이 > 회원 관리: 하위 화면(뒤로가기), 마이 탭이 켜져 있음',(await p.locator('.subhead').count())===1&&(await p.locator('nav button.on').innerText()).trim()==='마이'&&(await p.evaluate(()=>subBack()))==='my');
+ await p.selectOption('main select',{index:1});await p.waitForTimeout(250);await p.click('main >> text=운동 기록');await p.waitForTimeout(150);
+ check('056 회원 관리에서 연 운동 기록의 뒤로가기는 회원 관리',(await p.evaluate(()=>subBack()))==='members'&&(await p.locator('nav button.on').innerText()).trim()==='마이');
  // 051 회원 탭: 기본은 선택 없음, 등록하기 모달, 메모 저장/수정 버튼
- p=await openT(b);await p.click('nav >> text=회원');await p.waitForTimeout(150);
+ p=await openT(b);await p.click('nav >> text=마이');await p.click('main >> text=회원 관리');await p.waitForTimeout(150);
  check('051 직접 등록·시트 가져오기 카드는 없음',!(await p.locator('main').innerText()).includes('직접 등록')&&!(await p.locator('main').innerText()).includes('구글 시트 기록 가져오기'));
  check('051 회원 선택 기본값은 선택 없음(메모·버튼 안 보임)',(await p.locator('main select').inputValue())===''&&(await p.locator('#m-notes').count())===0);
  await p.click('button:has-text("등록하기")');await p.waitForTimeout(100);
