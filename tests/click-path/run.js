@@ -395,7 +395,7 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await openT(b);await p.click('nav >> text=마이');await p.click('main >> text=회원 관리');await p.waitForTimeout(150);await p.selectOption('main select',{index:1});await p.waitForTimeout(250);
  check('050 트레이너 회원 탭에 구글 시트 연동 카드(시트 하나 = 회원 한 명 안내)',(await p.locator('main').innerText()).includes('구글 시트 연동')&&(await p.locator('main').innerText()).includes('시트 하나 = 회원 한 명'));
  check('050 연동 카드에 편집자로 공유할 이메일과 복사 버튼이 보임',(await p.locator('.botmail').innerText()).includes('iam.gserviceaccount.com')&&(await p.locator('button:has-text("이메일 복사")').count())===1);
- await p.fill('#sl-id','https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit#gid=0');await p.click('main button:has-text("연동하기")');await p.waitForTimeout(250);
+ await p.fill('#sl-tab','운동 기록');await p.fill('#sl-tab','운동 기록');await p.fill('#sl-id','https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit#gid=0');await p.click('main button:has-text("연동하기")');await p.waitForTimeout(250);
  const sl=await p.evaluate(()=>__DB.sheet_links[0]);
  check('050 주소에서 시트 ID를 뽑아 저장(기본 탭 운동 기록, 켜짐)',sl&&sl.sheet_id==='1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'&&sl.tab_name==='운동 기록'&&sl.enabled===true&&sl.member_id==='m1',JSON.stringify(sl));
  check('050 연동 후 상태 표시(연동 중)와 끄기·해제 버튼',(await p.locator('main').innerText()).includes('연동 중')&&(await p.locator('main button:has-text("잠시 끄기")').count())===1);
