@@ -304,7 +304,7 @@ const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 const SHEET_BOT='mm-sheet-sync@mm-sheet-516400.iam.gserviceaccount.com';   /* 구글 시트 연동용 서비스 계정 이메일 (docs/sheet-sync-setup.md 로 만든 뒤 여기에 넣는다. 비밀 키가 아니라 공개 이메일) */
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-12-01.8';
+const BUILD='2026-12-03.2';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -357,7 +357,7 @@ function ptState(p){const a=new Date(p.pt_date+'T'+(p.pt_time||'00:00').slice(0,
 const GOALS=['근력·체력','다이어트','체형 교정','재활·통증 관리','건강 유지'];
 const IB=[['weight','체중','kg','var(--chalk)'],['muscle','골격근량','kg','var(--green)'],['fat_mass','체지방량','kg','var(--accent)'],['fat_pct','체지방률','%','var(--m)']];
 /* 2px 라인 아이콘 · 자체 심볼 */
-const ICON={home:'<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/>',record:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',history:'<path d="M4 6h16M4 12h16M4 18h10"/>',
+const ICON={copy:'<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>',home:'<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/>',record:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',history:'<path d="M4 6h16M4 12h16M4 18h10"/>',
   inbody:'<path d="M4 20h16"/><path d="m4 16 5-5 4 3 7-8"/>',class:'<path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"/>',pt:'<path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"/>',
   my:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',members:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.3-5 7-5s6.2 1.5 7 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.4 2.2 4 5"/>',
   msg:'<path d="M4 5h16v11H9l-5 4z"/>'};
@@ -889,7 +889,7 @@ function authView(){
   <button class="btn primary" onclick="${su?'doSignup()':'doLogin()'}">${su?'가입하기':'로그인'}</button>`:''}${legalLinks()}</div>`;
 }
 /* 상단: 탭 화면에는 로고 없이 DEV/DB 표시만, 탭바가 없는 하위 화면에는 좌측 상단 뒤로가기(+우측 액션) */
-const subBack=()=>({history:histTab(),inbody:st.ibFrom==='my'?'my':coaching()?'members':'my',level:'my',profile:'my'})[st.tab];
+const subBack=()=>({history:histTab(),inbody:st.ibFrom==='my'?'my':coaching()?'members':'my',level:'my',profile:'my',members:'my'})[st.tab];
 const isSub=()=>!tabList().some(([k])=>k===st.tab);
 function headerView(){
   const tags=`${IS_DEV?'<span class="tag" style="color:var(--warn);font-family:var(--mono)">DEV</span>':''}${st.needMig?`<button class="tag" style="color:var(--warn);border:none" onclick="go('my')">DB 업데이트 필요</button>`:''}`;
@@ -897,12 +897,12 @@ function headerView(){
     return `<header class="subhead"><button class="backic" onclick="go('${to}')" aria-label="뒤로가기"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><span class="hr">${tags}${act}</span></header>`}
   return `<header class="tophead">${tags}</header>`;
 }
-const tabList=()=>coaching()?[['home','','홈'],['members','','회원'],['record','','기록'],['pt','','일정'],['my','','마이']]
+const tabList=()=>coaching()?[['home','','홈'],['record','','기록'],['pt','','일정'],['my','','마이']]
   :[['home','','홈'],['record','','기록'],...(isTrainer()?[]:[['class','','PT']]),['my','','마이']];
 /* 회원·개인 모드의 운동 기록(히스토리)은 마이 > 운동 기록에서 연다 (하단 탭은 마이가 켜짐) */
 /* 운동 기록·인바디가 어디서 열렸는지(홈/마이/회원)에 따라 뒤로가기와 켜진 탭이 정해진다 */
 const histTab=()=>st.histFrom==='home'?'home':st.histFrom==='my'?'my':coaching()?'members':'my';
-const SUB_TABS=()=>coaching()?{history:histTab(),inbody:st.ibFrom==='my'?'my':'members',profile:'my',level:'my'}:{history:st.histFrom==='home'?'home':'my',inbody:'my',level:'my',profile:'my'};
+const SUB_TABS=()=>coaching()?{history:st.histFrom==='home'?'home':'my',inbody:'my',members:'my',profile:'my',level:'my'}:{history:st.histFrom==='home'?'home':'my',inbody:'my',level:'my',profile:'my'};
 const navTab=()=>tabList().some(([k])=>k===st.tab)?st.tab:SUB_TABS()[st.tab];
 const navView=()=>`<nav>${tabList().map(([k,i,l])=>`<button class="${navTab()===k?'on':''}" onclick="go('${k}')" aria-label="${l}">${ico(k)}${l}</button>`).join('')}</nav>`;
 const mLabel=m=>`${esc(m.name)} · ${esc(m.member_code||levelName(m.level))}${m.is_managed?' · 앱 미사용':''}${m.former?' · 연결 해제':''}`;
@@ -913,7 +913,7 @@ const memberSelect=blank=>st.members.length?`<select class="input" style="margin
 const ptTag=p=>{const k=ptState(p);return `<span class="st-tag st-${k}">${PT_STATUS[k]}</span>`};
 /* 빈 화면: 한 줄 제목 + 안내 + (있으면) 버튼 하나 */
 const emptyCard=(title,hint,cta,fn)=>`<div class="card center empty"><b>${title}</b>${hint?`<div class="small muted">${hint}</div>`:''}${cta?`<button class="btn primary sm" onclick="${fn}">${cta}</button>`:''}</div>`;
-const noMember=()=>emptyCard('아직 담당 회원이 없어요','회원 탭의 등록하기로 이름·이메일을 찾아 등록하고, 마이의 트레이너 코드를 회원에게 알려주세요.',st.tab==='members'?'':'회원 찾기',"go('members')");
+const noMember=()=>emptyCard('아직 담당 회원이 없어요','마이 > 회원 관리의 등록하기로 이름·이메일을 찾아 등록하고, 마이의 트레이너 코드를 회원에게 알려주세요.',st.tab==='members'?'':'회원 관리',"go('members')");
 const migHint=()=>`<div class="card warn">DB 업데이트가 필요해요. Supabase SQL Editor에서 ${st.migMissing?.length?`아직 실행하지 않은 <b>${st.migMissing.map(n=>'migration_'+n).join(' · ')}</b>을`:'<b>supabase/</b> 폴더의 <b>migration_002 ~ 012</b>을'} 번호 순서대로 실행해 주세요. (인바디 · 간편 로그인 · 회원 코드 · 기록 수정 · 약관 동의 · 회원 탈퇴)</div>`;
 
 function openPT(memberId){st.rm=memberId;resetHF();st.sel=st.members.find(m=>m.id===memberId)||st.sel;st.draft=newDraft();st.tab='record';reload();window.scrollTo(0,0)}
@@ -1312,7 +1312,7 @@ function delLog(id){const l=st.logs.find(x=>x.id===id);if(!confirm(`${l?fmtDate(
 function membersView(){
   const s=st.sel,mv=st.mv&&s&&s.id===st.mv?s:null;
   const sv=st.mnote||{},saved=!!((sv.notes||'')||(sv.curriculum||''));
-  return `<div class="row between" style="align-items:flex-end"><h2 style="margin:0">회원</h2><button class="btn sm primary" style="min-height:40px" onclick="regOpen()">등록하기</button></div>
+  return `<div class="row between" style="align-items:flex-end"><h2 style="margin:0">회원 관리</h2><button class="btn sm primary" style="min-height:40px" onclick="regOpen()">등록하기</button></div>
   <div class="card"><h3>회원 선택</h3>
   ${st.members.length?`<select class="input" onchange="pickMember(this.value)"><option value="">회원을 선택하세요</option>${st.members.map(m=>`<option value="${m.id}" ${m.id===mv?.id?'selected':''}>${mLabel(m)}</option>`).join('')}</select>`:'<div class="small muted">아직 등록한 회원이 없어요. 오른쪽 위 등록하기로 회원을 찾아 등록하세요.</div>'}
   ${mv?`<div class="small muted" style="margin-top:12px">회원코드 ${esc(mv.member_code||'-')} · ${mv.is_managed?'앱 미사용 회원':esc(mv.email||'이메일 없음')} · 운동 등급 ${esc(levelName(mv.level))}</div>
@@ -1350,16 +1350,21 @@ function sheetCard(){
   const l=st.sheetLink,s=st.sel;
   return `<div class="card"><h3>구글 시트 연동</h3>
   <div class="small muted">${esc(s.name)} 회원의 시트와 5분마다 자동으로 맞춰요. 믓에서 쓴 기록은 시트로, 시트에 쓴 PT 기록은 믓으로 들어와요. 시트 하나 = 회원 한 명이에요.</div>
-  <div class="small" style="margin-top:10px">시트를 아래 이메일에 <b>편집자</b>로 공유해 주세요</div>
+  <div class="small" style="margin-top:10px"><b>1.</b> 구글 시트 오른쪽 위 <b>공유</b>를 눌러, 아래 이메일을 <b>편집자</b>로 추가해 주세요</div>
   <div class="botmail">${SHEET_BOT?esc(SHEET_BOT):'운영자 설정이 필요해요 (서비스 계정 이메일 미등록)'}</div>
-  <label class="lbl" for="sl-id">시트 주소 또는 ID</label><input id="sl-id" class="input" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(l?.sheet_id||'')}" autocomplete="off" spellcheck="false">
-  <label class="lbl" for="sl-tab">탭 이름</label><input id="sl-tab" class="input" value="${esc(l?.tab_name||'운동 기록')}" autocomplete="off">
+  ${SHEET_BOT?`<button class="btn ghost sm" style="margin-top:8px" onclick="copyBot()">${ico('copy',16)} 이메일 복사</button>`:''}
+  <div class="small" style="margin-top:14px"><b>2.</b> 시트 파일 주소와 아래쪽 탭 이름을 입력하고 연동하기를 눌러 주세요</div>
+  <label class="lbl" for="sl-id">구글 시트 파일 주소</label><div class="small muted">시트를 연 브라우저 주소창의 주소를 그대로 붙여 넣으세요</div><input id="sl-id" class="input" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(l?.sheet_id||'')}" autocomplete="off" spellcheck="false">
+  <label class="lbl" for="sl-tab">시트 화면 아래쪽 탭 이름</label><div class="small muted">파일 이름이 아니라, 시트 맨 아래에 보이는 탭의 이름이에요 (새 시트는 보통 “시트1”). 글자·띄어쓰기·괄호까지 똑같이 적어 주세요</div><input id="sl-tab" class="input" value="${esc(l?.tab_name||'')}" autocomplete="off">
   <button class="btn primary" onclick="saveSheetLink()">${l?'저장하기':'연동하기'}</button>
   ${l?sheetStatus(l,true)+`<div class="row" style="margin-top:8px"><button class="btn sm" onclick="toggleSheetLink()">${l.enabled?'잠시 끄기':'다시 켜기'}</button><button class="btn sm danger" onclick="removeSheetLink()">연동 해제</button></div>`:''}</div>`}
+function copyBot(){const t=SHEET_BOT;
+  const done=()=>toast('이메일을 복사했어요. 시트 공유에 붙여 넣으세요'),fb=()=>{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){toast('길게 눌러 직접 복사해 주세요')}a.remove()};
+  try{navigator.clipboard.writeText(t).then(done,fb)}catch(e){fb()}}
 function saveSheetLink(){return run(async()=>{
   const id=sheetIdOf($('#sl-id').value),tab=$('#sl-tab').value.trim();
   if(!id)return invalid('#sl-id','구글 시트 주소(또는 ID)를 확인해 주세요');
-  if(!tab)return invalid('#sl-tab','탭 이름을 입력해 주세요');
+  if(!tab)return invalid('#sl-tab','시트 아래쪽 탭 이름을 입력해 주세요');
   ok(await sb.from('sheet_links').upsert({member_id:st.sel.id,sheet_id:id,tab_name:tab,enabled:true,last_error:null},{onConflict:'member_id'}));
   await loadData();render();toast('연동을 저장했어요. 몇 분 안에 첫 동기화가 돼요');
 })}
@@ -1542,6 +1547,8 @@ function myView(){
   <div class="card hl"><div class="row"><div class="avatar">${esc((m.name||'?').slice(0,1))}</div><div style="flex:1;min-width:0"><button class="namebtn" onclick="go('profile')" aria-label="내 정보 보기"><b style="font-size:20px">${esc(m.name)} ${tr?'트레이너님':'회원님'}</b><span aria-hidden="true">›</span></button>
   ${tr?`<div style="margin-top:6px"><span class="tag pt">트레이너 코드 ${esc(st.myCode||'…')}</span></div>`:st.myTrainer?`<div style="margin-top:6px"><span class="tag pt">${esc(st.myTrainer.name)} 트레이너</span></div>`:''}${levelRow()}</div></div></div>
   ${tr?`<button class="btn ghost" onclick="toggleMode()">${coaching()?'내 개인 운동 모드로 전환':'회원 관리 모드로 돌아가기'}</button>`:''}
+  ${coaching()?`<h3 class="sec">회원</h3>
+  <button class="card menu" onclick="go('members')"><div>${ico('members',22)}<div><b>회원 관리</b><div class="small muted">${activeMembers().length?`담당 회원 ${activeMembers().length}명 · 등록 · 메모 · 구글 시트 연동`:'회원 등록 · 메모 · 구글 시트 연동'}</div></div></div><span class="muted">›</span></button>`:''}
   <h3 class="sec">운동</h3>
   <button class="card menu" onclick="resetHF();st.histFrom='my';go('history')"><div>${ico('history',22)}<div><b>운동 기록</b><div class="small muted">${st.logs.length?`총 ${st.logs.length}건 · 검색 · 운동별 최고 무게 · 수정`:'아직 기록이 없어요'}</div></div></div><span class="muted">›</span></button>
   <button class="card menu" onclick="st.ibFrom='my';go('inbody')"><div>${ico('inbody',22)}<div><b>인바디</b><div class="small muted">${st.inbody.length?`측정 ${st.inbody.length}건 · 체중 · 골격근량 · 체지방 변화`:'체중·골격근량·체지방을 기록해 변화를 확인해요'}</div></div></div><span class="muted">›</span></button>
