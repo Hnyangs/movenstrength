@@ -1,7 +1,7 @@
 /* 믓 화면 점검용 가짜 Supabase (tests/click-path/run.js 전용). 실제 서버에 연결하지 않는다.
    window.__SESSION=1 이면 로그인된 상태로 시작, window.__DELAY=ms 이면 insert 응답을 지연시킨다. */
 (()=>{const uid='u1';const D=window.__DB={profiles:[{id:uid,email:'m@x.com',name:'홍길동',role:'member',level:'초급',trainer_id:null,onboarded:true,terms_agreed_at:'2026-01-01',goal:'근력·체력',center_name:'',member_code:'M000001',is_managed:false,fat_mass:null}],
- workout_logs:[],inbody_records:[],pt_schedules:[],log_trainer_notes:[],exercises:[{id:1,body_part:'가슴',name:'벤치프레스'}],member_notes:[],sheet_links:[]};
+ workout_logs:[],inbody_records:[],pt_schedules:[],log_trainer_notes:[],exercises:[{id:1,body_part:'가슴',name:'벤치프레스',equipment:'바벨',primary_muscles:['chest'],secondary_muscles:['front_delt','triceps'],cue:'날개뼈를 모아 가슴을 열고, 바가 가슴 아래쪽에 닿게 내렸다 밀어요'},{id:2,body_part:'등',name:'랫풀다운(오버그립)',equipment:'케이블',primary_muscles:['lats'],secondary_muscles:['biceps','mid_back','rear_delt'],cue:'가슴을 열고 팔꿈치를 옆구리로 끌어내리듯 당겨요'}],member_notes:[],sheet_links:[],exercise_feedback:[]};
  const days=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)};
  for(let i=0;i<40;i++)D.workout_logs.push({id:'l'+i,user_id:uid,log_date:days(i*3),part:'가슴',exercise:'벤치프레스',sets:[{w:40,r:10}],feedback:'',note:'',is_pt:i===1,imported:false,created_at:''});
  window.__calls=[];
