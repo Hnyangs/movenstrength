@@ -446,6 +446,20 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('055 히스토리: 부위 버튼 → 운동 선택 → 검색 순서',ord55);
  await p.evaluate(()=>{hfEx('벤치프레스')});await p.waitForTimeout(100);
  check('055 운동을 고르면 요약 카드 없이 목록만',(await p.locator('.stats').count())===0&&(await p.locator('main .card >> text=벤치프레스').count())>=2);
+ // 057 운동 가이드: 마이 메뉴 → 검색/기구 필터 → 근육 도해 시트, 기록 화면의 설명 버튼, 피드백
+ p=await open(b);await p.click('nav >> text=마이');await p.waitForTimeout(120);await p.click('main >> text=운동 가이드');await p.waitForTimeout(150);
+ check('057 마이 > 운동 가이드 화면이 열리고 운동 목록이 보임',(await p.evaluate(()=>st.tab))==='guide'&&(await p.locator('#gd-res .exr').count())===2);
+ await p.click('.chipscroll >> text=케이블');await p.waitForTimeout(80);
+ check('057 기구 필터(케이블)를 누르면 그 기구 운동만 남음',(await p.locator('#gd-res .exr').count())===1&&(await p.locator('#gd-res').innerText()).includes('랫풀다운'));
+ await p.click('.chipscroll >> text=케이블');await p.waitForTimeout(60);await p.click('#gd-res .exr >> text=벤치프레스');await p.waitForTimeout(120);
+ check('057 운동을 누르면 설명 시트: 근육 도해(주동근 강조) + 설명 + 기구',(await p.locator('.sheet .musvg').count())===1&&(await p.locator('.musvg .mu.p[data-m=chest]').count())>=1&&(await p.locator('.sheet').innerText()).includes('바벨')&&(await p.locator('.sheet').innerText()).includes('날개뼈를 모아'));
+ await p.click('.sheet >> text=피드백 남기기');await p.fill('#exg-fb','자세 사진이 필요해요');await p.click('.sheet >> text=보내기');await p.waitForTimeout(150);
+ check('057 피드백이 exercise_feedback 에 저장됨',await p.evaluate(()=>__calls.some(c=>c[0]==='exercise_feedback'&&c[1]==='insert'&&c[2].name==='벤치프레스'&&c[2].message.includes('사진'))));
+ await p.evaluate(()=>exGuideClose());await p.waitForTimeout(60);
+ check('057 설명 시트가 닫힘(sheetOpen 해제)',(await p.locator('.sheet').count())===0&&(await p.evaluate(()=>st.exg))===null);
+ p=await open(b);await p.evaluate(()=>{go('record');const it=st.draft.items[0];it.part='가슴';it.exercise='벤치프레스';it.choosing=false;render()});await p.waitForTimeout(120);
+ await p.click('#blk-0 .bh >> text=설명');await p.waitForTimeout(100);
+ check('057 기록 화면 운동 머리 줄의 설명 버튼으로 같은 시트가 열림',(await p.locator('.sheet .musvg').count())===1&&(await p.locator('.sheet h3').innerText()).includes('벤치프레스'));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
