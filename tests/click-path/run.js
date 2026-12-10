@@ -460,6 +460,18 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  p=await open(b);await p.evaluate(()=>{go('record');const it=st.draft.items[0];it.part='가슴';it.exercise='벤치프레스';it.choosing=false;render()});await p.waitForTimeout(120);
  await p.click('#blk-0 .bh >> text=설명');await p.waitForTimeout(100);
  check('057 기록 화면 운동 머리 줄의 설명 버튼으로 같은 시트가 열림',(await p.locator('.sheet .musvg').count())===1&&(await p.locator('.sheet h3').innerText()).includes('벤치프레스'));
+ // 058 같은 날 운동 순서: 저장 순서대로 seq, 히스토리는 운동한 순서, 다시 로드해도 유지
+ p=await open(b);await p.evaluate(()=>{go('record');const mk=(n)=>({...newItem(),part:'가슴',exercise:n,choosing:false,sets:[{w:'20',r:'10'}]});st.draft.items=[mk('가나'),mk('다라'),mk('마바')];render()});await p.waitForTimeout(80);
+ await p.click('#blk-0 .savebtn');await p.waitForTimeout(300);
+ const sq=await p.evaluate(()=>[].concat(__calls.find(c=>c[0]==='workout_logs'&&c[1]==='insert')[2]).map(r=>r.exercise+':'+r.seq));
+ check('058 한 번에 저장한 운동에 순서 번호가 이어서 붙음',sq.length===3&&sq[0].startsWith('가나:')&&+sq[1].split(':')[1]===+sq[0].split(':')[1]+1&&+sq[2].split(':')[1]===+sq[0].split(':')[1]+2,JSON.stringify(sq));
+ p=await open(b);await p.evaluate(()=>{const d='2026-01-05',base={user_id:'u1',log_date:d,part:'가슴',sets:[{w:20,r:10}],feedback:'',note:'',is_pt:false,imported:false,created_at:'2026-01-05T10:00:00Z'};
+  __DB.workout_logs.push({...base,id:'o3',exercise:'셋째',seq:3},{...base,id:'o1',exercise:'첫째',seq:1},{...base,id:'o2',exercise:'둘째',seq:2},{...base,id:'o0',exercise:'옛기록',seq:null});resetHF();loadData().then(()=>{go('history')})});await p.waitForTimeout(250);
+ const ord58=await p.evaluate(()=>{const t=[...document.querySelectorAll('main .card b')].map(e=>e.textContent);return ['옛기록','첫째','둘째','셋째'].map(x=>t.indexOf(x))});
+ check('058 히스토리 같은 날은 운동한 순서(옛 기록 → seq 오름차순)',ord58.every((x,i)=>x>=0&&(i===0||x>ord58[i-1])),JSON.stringify(ord58));
+ await p.evaluate(()=>{st.hf.sort='asc';render()});await p.waitForTimeout(80);
+ const ord58b=await p.evaluate(()=>{const t=[...document.querySelectorAll('main .card b')].map(e=>e.textContent);return ['옛기록','첫째','둘째','셋째'].map(x=>t.indexOf(x))});
+ check('058 오래된순으로 바꿔도 같은 날 순서는 그대로',ord58b.every((x,i)=>x>=0&&(i===0||x>ord58b[i-1])),JSON.stringify(ord58b));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);
