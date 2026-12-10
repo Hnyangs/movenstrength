@@ -159,4 +159,13 @@ t("사용자 시트 모양: 표가 오른쪽 열에 있고, 날짜에 요일이 
   assert.equal(cells.find((x) => x.col === 100).value, "2026-12-01(화)"); assert.equal(cells.find((x) => x.col === p.cols.W[0]).value, "-");
   assert.equal(cells.find((x) => x.col === 107).value, "PT");
 });
+t("같은 날 순서: 시트 행 번호가 seq 로 맞춰지고, 이미 맞으면 건드리지 않는다", () => {
+  const mk = (k, seq) => L({ k, seq, sheet_hash: contentHash(logContent(L({ k }))) });
+  const rowOf = (k) => ["", "2026. 11. 20", "가슴", "벤치프레스", "40", "10", "40", "8", "", "", "", "", "", "id" + k];
+  const p = parseValues(sheet(rowOf(2), rowOf(1)));   // 시트 순서: id2(3행) → id1(4행)
+  const o = plan({ parsed: p, logs: [mk(1, 1), mk(2, null)] });
+  assert.deepEqual(o.dbSeq.sort((a, b) => a.seq - b.seq), [{ id: "id2", seq: 3 }, { id: "id1", seq: 4 }]);
+  const o2 = plan({ parsed: p, logs: [mk(1, 4), mk(2, 3)] });
+  assert.equal(o2.dbSeq.length, 0);
+});
 console.log(`\n${n}개 통과`);

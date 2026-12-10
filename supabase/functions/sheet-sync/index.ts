@@ -63,6 +63,14 @@ async function g(path: string, init: RequestInit = {}) {
 const q = (tab: string) => `'${tab.replace(/'/g, "''")}'`;
 
 // ---------- 회원 한 명 동기화 ----------
+// 같은 날 순서(seq)를 한꺼번에 맞춘다 (migration_016 의 set_log_seq). 함수가 아직 없으면 조용히 건너뛴다
+async function applySeq(sb: any, list: { id: string; seq: number }[]) {
+  for (let i = 0; i < list.length; i += 500) {
+    const { error } = await sb.rpc("set_log_seq", { p: list.slice(i, i + 500) });
+    if (error) { console.warn("seq 반영 건너뜀:", error.message); return; }
+  }
+}
+
 async function syncOne(sb: any, link: any) {
   const sid = encodeURIComponent(link.sheet_id), tab = link.tab_name;
   const meta = await g(`${sid}?fields=sheets.properties(sheetId,title,gridProperties)`);
@@ -93,14 +101,29 @@ async function syncOne(sb: any, link: any) {
 
   // 믓 쪽 데이터
   const logs: any[] = [];
+  let hasSeq = true;   // migration_016(seq 열) 적용 여부 — 아직이면 순서 맞춤만 건너뛴다
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from("workout_logs")
-      .select("id,log_date,part,exercise,sets,feedback,is_pt,imported,sheet_hash")
+    let r = await sb.from("workout_logs")
+      .select("id,log_date,part,exercise,sets,feedback,is_pt,imported,sheet_hash,seq,created_at")
       .eq("user_id", link.member_id).order("log_date").order("id").range(from, from + 999);
-    if (error) throw new Error(error.message);
-    logs.push(...data);
-    if (data.length < 1000) break;
+    if (r.error && /seq/.test(r.error.message)) {
+      hasSeq = false;
+      r = await sb.from("workout_logs")
+        .select("id,log_date,part,exercise,sets,feedback,is_pt,imported,sheet_hash,created_at")
+        .eq("user_id", link.member_id).order("log_date").order("id").range(from, from + 999);
+    }
+    if (r.error) throw new Error(r.error.message);
+    logs.push(...r.data);
+    if (r.data.length < 1000) break;
   }
+  // 같은 날 순서: seq(없으면 저장 시각 → id)가 작은 것부터. 시트에 추가되는 순서도 이 순서를 따른다
+  const ord = (a: any, b: any) => {
+    const x = a.seq == null, y = b.seq == null;
+    if (x !== y) return x ? -1 : 1;
+    if (!x && a.seq !== b.seq) return a.seq - b.seq;
+    return String(a.created_at || "").localeCompare(String(b.created_at || "")) || String(a.id).localeCompare(String(b.id));
+  };
+  logs.sort((a, b) => (a.log_date < b.log_date ? -1 : a.log_date > b.log_date ? 1 : ord(a, b)));
   const { data: tombs } = await sb.from("sheet_tombstones").select("log_id").eq("member_id", link.member_id);
   const { data: prof } = await sb.from("profiles").select("trainer_id,former_trainer_id").eq("id", link.member_id).maybeSingle();
   const hasTrainer = !!(prof?.trainer_id || prof?.former_trainer_id);
@@ -114,7 +137,7 @@ async function syncOne(sb: any, link: any) {
     const rows = chunk.map((o: any) => ({
       user_id: link.member_id, log_date: o.content.d, part: o.content.p, exercise: o.content.e,
       sets: o.content.s.map(([w, r]: number[]) => ({ w, r })), feedback: o.content.f, note: o.note || "",
-      is_pt: o.content.pt, imported: true, sheet_hash: o.hash,
+      is_pt: o.content.pt, imported: true, sheet_hash: o.hash, ...(hasSeq ? { seq: o.rowNo } : {}),
     }));
     const { data, error } = await sb.from("workout_logs").insert(rows).select("id");
     if (error) throw new Error("믓 기록 저장 실패: " + error.message);
@@ -139,6 +162,7 @@ async function syncOne(sb: any, link: any) {
     if (error) throw new Error("믓 기록 삭제 실패: " + error.message);
   }
   if (ops.dbDelete.length) await sb.from("sheet_tombstones").delete().in("log_id", ops.dbDelete);
+  if (hasSeq) await applySeq(sb, ops.dbSeq);
 
   // 2) 시트 쓰기: 셀 갱신(행 번호가 바뀌기 전) → 행 삭제(아래부터) → 맨 아래에 추가
   const data: { range: string; values: unknown[][] }[] = [];
@@ -174,14 +198,17 @@ async function syncOne(sb: any, link: any) {
     if (need > have) {
       await g(`${sid}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ appendDimension: { sheetId: gid, dimension: "ROWS", length: need - have } }] }) });
     }
+    const seqs: { id: string; seq: number }[] = [];
     const rowsData = ops.append.map((a: any) => {
       const cells = cellsForLog(a.log, parsed.cols);
       const lo = Math.min(...cells.map((c: any) => c.col)), hi = Math.max(...cells.map((c: any) => c.col));
       const arr = new Array(hi - lo + 1).fill("");
       for (const c of cells) arr[c.col - lo] = c.value;
+      seqs.push({ id: a.log.id, seq: next });
       return { range: `${q(tab)}!${colLetter(lo)}${next}:${colLetter(hi)}${next++}`, values: [arr] };
     });
     await g(`${sid}/values:batchUpdate`, { method: "POST", body: JSON.stringify({ valueInputOption: "RAW", data: rowsData }) });
+    if (hasSeq) await applySeq(sb, seqs);
   }
 
   // 3) 맞춘 기록의 해시 저장, 처리한 삭제 표시 정리
