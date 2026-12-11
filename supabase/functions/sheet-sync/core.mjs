@@ -151,7 +151,7 @@ export function plan({ parsed, logs, tombstones = [], hasTrainer = false, delete
   for (const l of logs) { const k = dedupeKey(logContent(l)); (byKey.get(k) || byKey.set(k, []).get(k)).push(l); }
   const dead = new Set(tombstones.map((t) => t.log_id));
   const used = new Set();
-  const ops = { dbInsert: [], dbUpdate: [], dbDelete: [], dbHash: [], rowUpdate: [], append: [], del: [], idCells: [], stats: {} };
+  const ops = { dbInsert: [], dbUpdate: [], dbDelete: [], dbHash: [], dbSeq: [], rowUpdate: [], append: [], del: [], idCells: [], stats: {} };
   for (const id of parsed.skippedIds || []) used.add(id);
 
   // 내용을 비운 행: 앱에서 안 고친 기록이면 삭제로 보고(ID 칸도 비워 행을 재사용), 앱에서 고친 기록이면 앱 내용을 다시 쓴다
@@ -170,6 +170,7 @@ export function plan({ parsed, logs, tombstones = [], hasTrainer = false, delete
     const log = row.mmId ? byId.get(row.mmId) : null;
     if (log) {
       used.add(log.id);
+      if (log.seq !== row.rowNo) ops.dbSeq.push({ id: log.id, seq: row.rowNo });   // 같은 날 순서 = 시트 행 순서
       const dbH = contentHash(logContent(log)), base = log.sheet_hash || "";
       const sheetChanged = h !== base, dbChanged = dbH !== base;
       if (!sheetChanged && !dbChanged) continue;
@@ -185,7 +186,7 @@ export function plan({ parsed, logs, tombstones = [], hasTrainer = false, delete
     if (row.mmId) continue;   // 다른 회원/삭제된 기록을 가리키는 낯선 ID — 건드리지 않는다
     // mm_id 없는 새 행: 같은 내용이 이미 믓에 있으면 연결만, 없으면 가져온다
     const cand = (byKey.get(dedupeKey(row.content)) || []).find((l) => !used.has(l.id));
-    if (cand) { used.add(cand.id); ops.idCells.push({ rowNo: row.rowNo, id: cand.id }); ops.dbHash.push({ id: cand.id, hash: h }); continue; }
+    if (cand) { used.add(cand.id); if (cand.seq !== row.rowNo) ops.dbSeq.push({ id: cand.id, seq: row.rowNo }); ops.idCells.push({ rowNo: row.rowNo, id: cand.id }); ops.dbHash.push({ id: cand.id, hash: h }); continue; }
     ops.dbInsert.push({ rowNo: row.rowNo, content: row.content, hash: h, note: hasTrainer ? row.note : "" });
   }
   // 믓에만 있고 시트에 없는(또는 고친) 기록 → 시트에 추가
