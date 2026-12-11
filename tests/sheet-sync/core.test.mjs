@@ -179,4 +179,9 @@ t("해시 기준이 없는 기록은 시트 내용이 이긴다", () => {
   const o = plan({ parsed: parseValues(sheet(row)), logs: [L({ k: 1, feedback: "", sheet_hash: null })] });
   assert.equal(o.dbUpdate.length, 1); assert.equal(o.rowUpdate.length, 0);
 });
+t("ID 없는 시트 행이 PT 표시 없는 믓 기록과 연결되면 PT 표시를 믓에 반영한다(시트 PT가 지워지지 않게)", () => {
+  const row = ["", "2026. 11. 20", "가슴", "벤치프레스", "40", "10", "40", "8", "", "", "pt", "", "", ""];
+  const o = plan({ parsed: parseValues(sheet(row)), logs: [L({ k: 1, is_pt: false, sheet_hash: null })] });
+  assert.equal(o.dbUpdate.length, 1); assert.equal(o.dbUpdate[0].content.pt, true); assert.equal(o.idCells.length, 1);
+});
 console.log(`\n${n}개 통과`);
