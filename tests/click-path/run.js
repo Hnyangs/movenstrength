@@ -472,6 +472,12 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.evaluate(()=>{st.hf.sort='asc';render()});await p.waitForTimeout(80);
  const ord58b=await p.evaluate(()=>{const t=[...document.querySelectorAll('main .card b')].map(e=>e.textContent);return ['옛기록','첫째','둘째','셋째'].map(x=>t.indexOf(x))});
  check('058 오래된순으로 바꿔도 같은 날 순서는 그대로',ord58b.every((x,i)=>x>=0&&(i===0||x>ord58b[i-1])),JSON.stringify(ord58b));
+ // 059 스타터·루티너·빌더: 내 기록에 있는 운동으로만 추천
+ p=await open(b);const r59=await p.evaluate(()=>{const mk=(i,ex,part,d)=>({id:'h'+i,user_id:'u1',log_date:localDate(new Date(Date.now()-d*864e5)),part,exercise:ex,sets:[{w:40,r:10}],feedback:'',is_pt:false,created_at:'2026-01-01T00:00:00Z'});
+  st.logs=sortLogs([mk(1,'나만의가슴운동A','가슴',3),mk(2,'나만의가슴운동B','가슴',4),mk(3,'나만의등운동','등',5),mk(4,'나만의어깨운동','어깨',6),mk(5,'나만의하체운동','하체',7),mk(6,'나만의하체운동2','하체',8),mk(7,'나만의하체운동3','하체',9)]);
+  const own=new Set(st.logs.map(l=>l.exercise)),r=recommend(),a=r.items.map(i=>i.ex),r2=recommend(undefined,'하체');
+  return{lvl:curLevel(),n:a.length,all:a.every(x=>own.has(x)),low:r2.items.every(i=>own.has(i.ex)),same:JSON.stringify(a)===JSON.stringify(recommend().items.map(i=>i.ex))}});
+ check('059 스타터 추천은 내 기록에 있는 운동으로만 구성, 같은 날엔 고정',r59.n>=3&&r59.all&&r59.low&&r59.same,JSON.stringify(r59));
  // 021 트레이너 PT 시간표
  p=await openT(b);await p.evaluate(()=>{const d=today();__DB.pt_schedules.push({id:'t1',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'10:00',goal:'하체',status:'scheduled'},{id:'t2',member_id:'m1',trainer_id:'u1',pt_date:d,pt_time:'19:30',goal:'',status:'completed'});return loadData().then(()=>render())});
  await p.click('nav >> text=일정');await p.waitForTimeout(120);

@@ -308,7 +308,7 @@ const ENV_NAME=PROD_HOSTS.includes(location.hostname)?'prod':'dev';
 const IS_DEV=ENV_NAME==='dev';
 const SHEET_BOT='mm-sheet-sync@mm-sheet-516400.iam.gserviceaccount.com';   /* 구글 시트 연동용 서비스 계정 이메일 (docs/sheet-sync-setup.md 로 만든 뒤 여기에 넣는다. 비밀 키가 아니라 공개 이메일) */
 /* 새 버전 자동 감지: 배포할 때마다 BUILD 값을 바꾼다. 앱을 열거나 다시 켤 때 서버의 BUILD와 다르면(캐시된 옛 화면) 한 번 새로고침한다 */
-const BUILD='2026-12-10.1';
+const BUILD='2026-12-11.1';
 async function checkUpdate(){
   if(location.protocol==='file:')return;
   try{const last=+sessionStorage.getItem('mm-upd')||0;if(Date.now()-last<6e4)return;   /* 무한 새로고침 방지 */
@@ -876,10 +876,30 @@ function goalProgram(goal,partKey){
   return{...mk(S,pool.slice(0,5).map(([,e])=>e)),label:`${goal==='다이어트'?'':''}${lab}`}}
 /* 다른 추천 보기에서 고르는 부위(목표와는 따로 고른다) */
 const ALT_PARTS=[['','자동 (오늘의 추천)',[]],['상체','상체',['가슴','등','어깨','이두','삼두']],['하체','하체',['하체']],['가슴','가슴',['가슴']],['등','등',['등']],['어깨','어깨',['어깨']],['팔','팔 (이두·삼두)',['이두','삼두']],['전신','전신',['하체','가슴','등']]];
+/* 스타터·루티너·빌더: 내 기록에 있는 운동으로만 추천한다. 하루 단위로 고정된 시드로 부위 순서와 운동 조합을 조금씩 바꿔 매번 같은 루틴이 되지 않게 한다.
+   기록이 부족하면(운동 3개 미만) null → 기존 추천 */
+const HIST_TIERS=['스타터','루티너','빌더'];
+function histPick(partKey){
+  if(!HIST_TIERS.includes(curLevel())||!st.logs.length)return null;
+  const pl=planLevel(),ap=partKey&&ALT_PARTS.find(a=>a[0]===partKey);
+  let pick;
+  if(ap&&ap[2].length)pick={label:ap[1].replace(' (이두·삼두)',''),parts:ap[2],rest:0,alt:true};
+  else{const groups=PLANS[pl].map(g=>({...g,rest:Math.min(...g.parts.map(restDays))}));pick=groups.reduce((a,b)=>b.rest>a.rest?b:a)}
+  const sd=hashStr(today()+(st.me?.id||'')+pick.label),cnt={};
+  st.logs.forEach(l=>{if(pick.parts.includes(l.part)||(l.part==='팔'&&pick.parts.some(x=>x==='이두'||x==='삼두')))cnt[l.part+'|'+l.exercise]=(cnt[l.part+'|'+l.exercise]||0)+1});
+  const lists=pick.parts.map((part,k)=>{const names=Object.keys(cnt).filter(c=>c.startsWith(part+'|')).sort((a,b)=>cnt[b]-cnt[a]).slice(0,6).map(c=>c.slice(part.length+1));
+    if(!names.length)return[];const o=(sd+k)%names.length;return[...names.slice(o),...names.slice(0,o)].map(ex=>({part,ex}))});
+  if(lists.reduce((n,l)=>n+l.length,0)<3)return null;
+  const r=sd%lists.length,order=[...lists.slice(r),...lists.slice(0,r)],mix=[];
+  for(let i=0;i<4;i++)order.forEach(l=>{if(l[i]&&mix.length<4)mix.push(l[i])});
+  return{pick,items:mix.map(m=>({...m,...suggest(m.ex),rest:goalScheme().rest.replace('세트 사이 ','')}))};
+}
 function recommend(idx,partKey){
   const level=curLevel(),pl=planLevel(),dl=deloadAdvice();
-  let pick,items,program=null,gp=null;
-  if(useProgram()&&!partKey){
+  let pick,items,program=null,gp=null;const hp=histPick(partKey);
+  if(hp){
+    pick=hp.pick;items=hp.items;
+  }else if(useProgram()&&!partKey){
     let ph=phulPick(idx);program=ph;
     pick={label:ph.restDay?`다음 세션 · ${ph.dayNo}일차 ${ph.label}`:`${ph.dayNo}일차 ${ph.label}`,parts:[...new Set(ph.ex.map(e=>e.part))]};
     const UP=['가슴','등','어깨','이두','삼두'],fem=st.me?.gender==='여성';
