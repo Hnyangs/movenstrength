@@ -1,6 +1,6 @@
 // node tests/sheet-sync/core.test.mjs  — 시트 동기화 순수 로직 테스트 (네트워크 없음)
 import assert from "node:assert/strict";
-import { parseValues, plan, cellsForLog, rowForLog, logContent, contentHash, canon, normDate, colLetter, hash53 } from "../../supabase/functions/sheet-sync/core.mjs";
+import { parseValues, plan, lastUsedRow, cellsForLog, rowForLog, logContent, contentHash, canon, normDate, colLetter, hash53 } from "../../supabase/functions/sheet-sync/core.mjs";
 
 let n = 0;
 const t = (name, fn) => { try { fn(); n++; console.log("PASS", name); } catch (e) { console.log("FAIL", name, "\n", e.message); process.exitCode = 1; } };
@@ -167,5 +167,16 @@ t("같은 날 순서: 시트 행 번호가 seq 로 맞춰지고, 이미 맞으�
   assert.deepEqual(o.dbSeq.sort((a, b) => a.seq - b.seq), [{ id: "id2", seq: 3 }, { id: "id1", seq: 4 }]);
   const o2 = plan({ parsed: p, logs: [mk(1, 4), mk(2, 3)] });
   assert.equal(o2.dbSeq.length, 0);
+});
+t("읽지 못한 행(반복 수 없음)도 사용 중으로 보고 그 아래에만 추가한다", () => {
+  const v = sheet(["", "2026. 11. 20", "가슴", "벤치프레스", "40", "10", "", "", "", "", "", "", "", "id1"], ["", "2026. 11. 21", "등", "랫풀다운", "", "", "", "", "", "", "PT", "피드백만 있음", "", ""], [], []);
+  const p = parseValues(v);
+  assert.equal(p.rows.length, 1);
+  assert.equal(lastUsedRow(v, p), 4);
+});
+t("해시 기준이 없는 기록은 시트 내용이 이긴다", () => {
+  const row = ["", "2026. 11. 20", "가슴", "벤치프레스", "40", "10", "40", "8", "", "", "", "시트 피드백", "", "id1"];
+  const o = plan({ parsed: parseValues(sheet(row)), logs: [L({ k: 1, feedback: "", sheet_hash: null })] });
+  assert.equal(o.dbUpdate.length, 1); assert.equal(o.rowUpdate.length, 0);
 });
 console.log(`\n${n}개 통과`);
