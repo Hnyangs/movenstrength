@@ -197,7 +197,14 @@ function plan({ parsed, logs, tombstones = [], hasTrainer = false, deleteFromShe
     if (row.mmId) continue;   // 다른 회원/삭제된 기록을 가리키는 낯선 ID — 건드리지 않는다
     // mm_id 없는 새 행: 같은 내용이 이미 믓에 있으면 연결만, 없으면 가져온다
     const cand = (byKey.get(dedupeKey(row.content)) || []).find((l) => !used.has(l.id));
-    if (cand) { used.add(cand.id); if (cand.seq !== row.rowNo) ops.dbSeq.push({ id: cand.id, seq: row.rowNo }); ops.idCells.push({ rowNo: row.rowNo, id: cand.id }); ops.dbHash.push({ id: cand.id, hash: h }); continue; }
+    if (cand) { used.add(cand.id); if (cand.seq !== row.rowNo) ops.dbSeq.push({ id: cand.id, seq: row.rowNo }); ops.idCells.push({ rowNo: row.rowNo, id: cand.id });
+      // 연결 기준(날짜·운동·세트)엔 PT 표시·피드백이 없으므로, 다르면 합쳐서 믓에 반영한다(시트의 PT 표시를 잃지 않게)
+      const lc = logContent(cand), mc = { ...row.content, pt: !!(row.content.pt || lc.pt), f: row.content.f || lc.f };
+      const mh = contentHash(mc);
+      if (mh !== contentHash(lc)) ops.dbUpdate.push({ id: cand.id, content: mc, hash: mh, note: hasTrainer && mc.pt ? row.note : undefined });
+      else ops.dbHash.push({ id: cand.id, hash: h });
+      if (mh !== h) ops.rowUpdate.push({ rowNo: row.rowNo, log: { ...cand, is_pt: mc.pt, feedback: mc.f }, hash: mh });
+      continue; }
     ops.dbInsert.push({ rowNo: row.rowNo, content: row.content, hash: h, note: hasTrainer ? row.note : "" });
   }
   // 믓에만 있고 시트에 없는(또는 고친) 기록 → 시트에 추가
@@ -371,7 +378,7 @@ async function syncOne(sb: any, link: any) {
   for (const u of ops.dbUpdate) {
     const patch: any = {
       log_date: u.content.d, part: u.content.p, exercise: u.content.e,
-      sets: u.content.s.map(([w, r]: number[]) => ({ w, r })), feedback: u.content.f, sheet_hash: u.hash,
+      sets: u.content.s.map(([w, r]: number[]) => ({ w, r })), feedback: u.content.f, sheet_hash: u.hash, is_pt: u.content.pt,
     };
     if (u.note !== undefined) patch.note = u.note;
     const { error } = await sb.from("workout_logs").update(patch).eq("id", u.id);
