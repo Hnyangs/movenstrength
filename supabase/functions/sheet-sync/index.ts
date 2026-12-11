@@ -11,7 +11,7 @@
 // 배포: supabase functions deploy sheet-sync --no-verify-jwt   (대시보드 편집기라면 "Verify JWT" 끄기. 대신 SYNC_SECRET 으로 보호)
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { parseValues, plan, cellsForLog, rowForLog, logContent, contentHash, colLetter, MM_ID } from "./core.mjs";
+import { parseValues, plan, lastUsedRow, cellsForLog, rowForLog, logContent, contentHash, colLetter, MM_ID } from "./core.mjs";
 
 const env = (k: string) => {
   const v = Deno.env.get(k);
@@ -175,7 +175,10 @@ async function syncOne(sb: any, link: any) {
     data.push({ range: `${q(tab)}!${L}${minRow}:${L}${rowsN}`, values: colV });
   }
   for (const u of ops.rowUpdate) {
-    for (const cell of cellsForLog(u.log, parsed.cols)) data.push({ range: `${q(tab)}!${colLetter(cell.col)}${u.rowNo}`, values: [[cell.value]] });
+    for (const cell of cellsForLog(u.log, parsed.cols)) {
+      if (cell.col === parsed.cols.fb && cell.value === "") continue;   // 시트의 피드백을 빈 값으로 지우지 않는다
+      data.push({ range: `${q(tab)}!${colLetter(cell.col)}${u.rowNo}`, values: [[cell.value]] });
+    }
   }
   if (data.length) await g(`${sid}/values:batchUpdate`, { method: "POST", body: JSON.stringify({ valueInputOption: "RAW", data }) });
 
@@ -191,8 +194,9 @@ async function syncOne(sb: any, link: any) {
     // 표 모양(서식·드롭다운이 있는 빈 행)을 그대로 쓰도록, 마지막 기록 바로 아래 빈 행에 열 순서대로 채운다
     const delSet = new Set(ops.del as number[]);
     const delN = delSet.size;
-    let last = parsed.hdr + 1;   // 1부터 시작하는 마지막 데이터 행 (없으면 헤더 행)
-    for (const r of parsed.rows) if (!delSet.has(r.rowNo) && r.rowNo > last) last = r.rowNo;
+    // 읽지 못한 행도 포함해 내용이 있는 마지막 행 아래에만 추가한다(기존 시트 내용을 덮어쓰지 않음)
+    const vals2 = values.map((r, i) => (delSet.has(i + 1) ? [] : r));
+    let last = lastUsedRow(vals2, parsed);
     let next = last - [...delSet].filter((r) => r < last).length + 1;
     const need = next + ops.append.length - 1, have = (sheet.properties.gridProperties?.rowCount ?? 1000) - delN;
     if (need > have) {

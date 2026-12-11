@@ -120,6 +120,13 @@ export function parseValues(values) {
   return { hdr: hi, header: values[hi], cols, rows, skippedIds, cleared };
 }
 
+// 머리글 아래에서 내용이 조금이라도 있는 마지막 행 번호(1부터). 읽지 못한 행(반복 수 없음·편집 중 등)도 '사용 중'으로 본다
+export function lastUsedRow(values, parsed) {
+  let last = parsed.hdr + 1;
+  for (let i = parsed.hdr + 1; i < values.length; i++) if ((values[i] || []).some((c) => String(c ?? "").trim() !== "")) last = i + 1;
+  return last;
+}
+
 // 믓 기록 → 시트 셀 값들 (열 위치는 헤더에 맞춤). Note는 건드리지 않는다.
 export function cellsForLog(log, cols) {
   const c = logContent(log), cells = [];   // [{col, value}]
@@ -175,7 +182,7 @@ export function plan({ parsed, logs, tombstones = [], hasTrainer = false, delete
       const sheetChanged = h !== base, dbChanged = dbH !== base;
       if (!sheetChanged && !dbChanged) continue;
       if (h === dbH) { ops.dbHash.push({ id: log.id, hash: h }); continue; }   // 내용은 같고 해시만 다름 → 맞춰 둠
-      const sheetWins = sheetChanged && (!dbChanged || log.is_pt || row.content.pt);
+      const sheetWins = sheetChanged && (!dbChanged || !base || log.is_pt || row.content.pt);   // 기준(해시)이 없으면 시트 내용을 지킨다
       if (sheetWins) {
         ops.dbUpdate.push({ id: log.id, content: row.content, hash: h, note: hasTrainer && (log.is_pt || row.content.pt) ? row.note : undefined });
       } else {
