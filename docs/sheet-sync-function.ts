@@ -124,6 +124,13 @@ function parseValues(values) {
   return { hdr: hi, header: values[hi], cols, rows, skippedIds, cleared };
 }
 
+// 머리글 아래에서 내용이 조금이라도 있는 마지막 행 번호(1부터). 읽지 못한 행(반복 수 없음·편집 중 등)도 '사용 중'으로 본다
+function lastUsedRow(values, parsed) {
+  let last = parsed.hdr + 1;
+  for (let i = parsed.hdr + 1; i < values.length; i++) if ((values[i] || []).some((c) => String(c ?? "").trim() !== "")) last = i + 1;
+  return last;
+}
+
 // 믓 기록 → 시트 셀 값들 (열 위치는 헤더에 맞춤). Note는 건드리지 않는다.
 function cellsForLog(log, cols) {
   const c = logContent(log), cells = [];   // [{col, value}]
@@ -179,7 +186,7 @@ function plan({ parsed, logs, tombstones = [], hasTrainer = false, deleteFromShe
       const sheetChanged = h !== base, dbChanged = dbH !== base;
       if (!sheetChanged && !dbChanged) continue;
       if (h === dbH) { ops.dbHash.push({ id: log.id, hash: h }); continue; }   // 내용은 같고 해시만 다름 → 맞춰 둠
-      const sheetWins = sheetChanged && (!dbChanged || log.is_pt || row.content.pt);
+      const sheetWins = sheetChanged && (!dbChanged || !base || log.is_pt || row.content.pt);   // 기준(해시)이 없으면 시트 내용을 지킨다
       if (sheetWins) {
         ops.dbUpdate.push({ id: log.id, content: row.content, hash: h, note: hasTrainer && (log.is_pt || row.content.pt) ? row.note : undefined });
       } else {
@@ -390,7 +397,10 @@ async function syncOne(sb: any, link: any) {
     data.push({ range: `${q(tab)}!${L}${minRow}:${L}${rowsN}`, values: colV });
   }
   for (const u of ops.rowUpdate) {
-    for (const cell of cellsForLog(u.log, parsed.cols)) data.push({ range: `${q(tab)}!${colLetter(cell.col)}${u.rowNo}`, values: [[cell.value]] });
+    for (const cell of cellsForLog(u.log, parsed.cols)) {
+      if (cell.col === parsed.cols.fb && cell.value === "") continue;   // 시트의 피드백을 빈 값으로 지우지 않는다
+      data.push({ range: `${q(tab)}!${colLetter(cell.col)}${u.rowNo}`, values: [[cell.value]] });
+    }
   }
   if (data.length) await g(`${sid}/values:batchUpdate`, { method: "POST", body: JSON.stringify({ valueInputOption: "RAW", data }) });
 
@@ -406,8 +416,9 @@ async function syncOne(sb: any, link: any) {
     // 표 모양(서식·드롭다운이 있는 빈 행)을 그대로 쓰도록, 마지막 기록 바로 아래 빈 행에 열 순서대로 채운다
     const delSet = new Set(ops.del as number[]);
     const delN = delSet.size;
-    let last = parsed.hdr + 1;   // 1부터 시작하는 마지막 데이터 행 (없으면 헤더 행)
-    for (const r of parsed.rows) if (!delSet.has(r.rowNo) && r.rowNo > last) last = r.rowNo;
+    // 읽지 못한 행도 포함해 내용이 있는 마지막 행 아래에만 추가한다(기존 시트 내용을 덮어쓰지 않음)
+    const vals2 = values.map((r, i) => (delSet.has(i + 1) ? [] : r));
+    let last = lastUsedRow(vals2, parsed);
     let next = last - [...delSet].filter((r) => r < last).length + 1;
     const need = next + ops.append.length - 1, have = (sheet.properties.gridProperties?.rowCount ?? 1000) - delN;
     if (need > have) {
