@@ -149,7 +149,7 @@ async function syncOne(sb: any, link: any) {
   for (const u of ops.dbUpdate) {
     const patch: any = {
       log_date: u.content.d, part: u.content.p, exercise: u.content.e,
-      sets: u.content.s.map(([w, r]: number[]) => ({ w, r })), feedback: u.content.f, sheet_hash: u.hash,
+      sets: u.content.s.map(([w, r]: number[]) => ({ w, r })), feedback: u.content.f, sheet_hash: u.hash, is_pt: u.content.pt,
     };
     if (u.note !== undefined) patch.note = u.note;
     const { error } = await sb.from("workout_logs").update(patch).eq("id", u.id);
