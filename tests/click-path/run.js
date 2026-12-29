@@ -501,6 +501,9 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  await p.click('.savebar .addex');await p.waitForTimeout(400);await p.click('#ex-q-1');await p.setViewportSize({width:390,height:470});await p.fill('#ex-q-1','프레스');await p.waitForTimeout(200);
  const box=await p.evaluate(()=>({i:document.querySelector('#ex-q-1').getBoundingClientRect().top,r:document.querySelector('#ex-res-1 .exr').getBoundingClientRect().bottom,h:innerHeight}));
  check('060 두 번째 블록도 검색칸과 결과가 화면 위쪽에 보임',box.i>=0&&box.i<100&&box.r<box.h,JSON.stringify(box));
+ const lock=await p.evaluate(()=>{const ev=(el,y,type)=>{const e=new Event(type,{bubbles:true,cancelable:true});e.touches=[{clientY:y}];el.dispatchEvent(e);return e.defaultPrevented};
+  const i=document.querySelector('#ex-q-1');ev(i,100,'touchstart');return {blocked:ev(i,60,'touchmove'),hidden:getComputedStyle(document.querySelector('#blk-0')).visibility,shown:getComputedStyle(i).visibility}});
+ check('060 검색 중에는 뒤 화면이 숨겨지고 밀리지 않음',lock.blocked&&lock.hidden==='hidden'&&lock.shown==='visible',JSON.stringify(lock));
  await p.click('.srch.full .srchx');await p.waitForTimeout(200);
  check('060 닫기를 누르면 원래 화면',(await p.locator('.srch.full').count())===0&&await p.locator('nav').isVisible());
  await b.close();const fail=results.filter(x=>!x).length;console.log(`\n${results.length-fail}/${results.length} 통과`);process.exit(fail?1:0)})();
