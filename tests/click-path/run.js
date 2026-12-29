@@ -506,4 +506,11 @@ async function pick(p,k,name,q){await p.fill(`#ex-q-${k}`,q||name);await p.locat
  check('060 검색 중에는 뒤 화면이 숨겨지고 밀리지 않음',lock.blocked&&lock.hidden==='hidden'&&lock.shown==='visible',JSON.stringify(lock));
  await p.click('.srch.full .srchx');await p.waitForTimeout(200);
  check('060 닫기를 누르면 원래 화면',(await p.locator('.srch.full').count())===0&&await p.locator('nav').isVisible());
+  // 061 최근 기록 카드: 메모 표시 · 설명/변경 밑줄
+ p=await open(b);await p.evaluate(()=>{__DB.workout_logs[0].feedback='어깨가 살짝 불편';return loadData().then(()=>render())});
+ await p.click('nav >> text=기록');await p.fill('#ex-q-0','벤치');await p.locator('#ex-res-0 .exr').first().click();await p.waitForTimeout(150);
+ const card=await p.locator('#blk-0 .fb').innerText();
+ check('061 최근 기록에는 메모가 보이고 추천 설명은 없음',card.includes('어깨가 살짝 불편')&&!card.includes('1RM')&&!card.includes('지난번'),card);
+ check('061 설명·변경은 밑줄로 표시',await p.evaluate(()=>[...document.querySelectorAll('#blk-0 .bh .x.lnk')].map(e=>e.textContent+':'+getComputedStyle(e).textDecorationLine).join())==='설명:underline,변경:underline');
+ if(process.env.SHOT)await p.screenshot({path:process.env.SHOT});
  await b.close();const fail=results.filter(x=>!x).length;console.log(`\n${results.length-fail}/${results.length} 통과`);process.exit(fail?1:0)})();
